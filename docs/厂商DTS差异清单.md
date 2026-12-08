@@ -1,4 +1,4 @@
-# MAIN_V0.3 × 厂商 DTS 差异清单
+# MAIN_V1.0 × 厂商 DTS 差异清单
 
 >厂商 DTS：`/home/orca/PRO-A311D/kernel/aml-4.9/arch/arm64/boot/dts/amlogic/`
 > `pro-a311d.dts` → `g12b_a311d_w400_drm_buildroot.dts` + `rp-lcd-mipi-5-720-1280-v2.dtsi`
@@ -136,9 +136,9 @@
 | 项 | 本板定义 |
 |---|---|
 | MAC | `&gmac0`（RGMII，与 RMII 互斥，复位时由 `PRG_ETH_REG1[0]`锁定）|
-| PHY | U23 = **YT8531H-CA**，`reg = <1>`（strap R78→A_3V3 / R79,R80→GND）|
+| PHY | U17 = **YT8531H-CA**（V1.0 位号），`reg = <1>` |
 | **phy-mode** | **`"rgmii"`**（本板实测两端都不加 delay，见下方说明；PCB 等长散布仅~1ps）|
-| 复位 | `RGMII_RST#`(CN3-2) ─R50(0Ω)─→ PHY0_RSTN(U23-12)，核心板拉低即复位 |
+| 复位 | `RGMII_RST#`(CN3-2) ─R50(0Ω)─→ PHY0_RSTN(U17-12)，核心板拉低即复位 |
 | 驱动 | mainline `motorcomm.c`（`CONFIG_MOTORCOMM_PHY`），MDIO 按 `0x4f51e91b` 匹配 |
 
 > ⚠ 本节 `rgmii-id` 结论是**旧版历史内容，已作废**。
@@ -154,15 +154,15 @@
 
 | 器件 | 总线 | 引脚 | 地址 | 状态 |
 |---|---|---|---|---|
-| **U42** | `TOUCH_I2C` | GPIOA_14(SDA) / GPIOA_15(SCL) | 0x44 | ✅ 已启用（`&i2c3`）|
-| ~~**U45**~~ | `I2C_AO_S0` | AO 域 I2C | 0x44 | ❌ **未启用** |
+| **U35** | `TOUCH_I2C` | GPIOA_14(SDA) / GPIOA_15(SCL) | 0x44 | ✅ 已启用（`&i2c3`）|
+| ~~**U45**~~ | `I2C_AO_S0` | AO 域 I2C | 0x44 | ❌ V0.3 未启用；**V1.0 器件已删除** |
 
 厂商 DTS 现有 I2C：`i2c0/i2c1/i2c2/i2c3/i2c_AO`（alias 已定义），但**无 SHT40 节点**。
 
-⚠ **U45 未启用的原因（网表证据）**：
+⚠ **U45 未启用的原因（V0.3 网表证据）**：
 `I2C_AO_S0_SDA` / `I2C_AO_S0_SCL` 在网表里**各只有 1 个连接点**（就是 U45 自己），
 既没接 SoC 的 AO I2C 引脚，也没有上拉电阻 → 器件收不到 ACK，驱动永远探测不到。
-（U45 供电 VDDIO_AO18 与去耦 C218 都正常，仅信号线悬空。）
+（V0.3 时 U45 供电 VDDIO_AO18 与去耦 C218 都正常，仅信号线悬空；**V1.0 网表已无 U45 器件**）。
 
 `&i2c_AO` 控制器本身保留（AO 域 I2C 引出到 CN3-69/71），但不挂设备节点。
 
@@ -229,7 +229,7 @@
 1. **注释 MIPI dtsi include**（pro-a311d.dts:7）→ 释放 GPIOA_2/A_8/A_9、GPIOH_4
 2. **新增 SPI 节点 + pinctrl**（屏）—— 先解决 3 个 GPIO 冲突
 3. **新增以太网 `&gmac0`**（`rgmii` + `amlogic,tx-delay-ns=<2>`, `reg=<1>`）
-4. **新增 SHT40**（U42 一颗，走 `&i2c3`；U45 因信号线网表悬空未启用）
+4. **新增 SHT40**（V1.0：U35 一颗，走 `&i2c3`；U45 V0.3 时信号线网表悬空未启用，V1.0 器件已删除）
 5. **新增 FUSB340 SEL（GPIOA_2）**
 6. **&isp disabled**（摄像头未用）
 7. 音频/按键/LED 按决策调整

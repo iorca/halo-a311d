@@ -1,7 +1,7 @@
-# MAIN_V0.3 — A311D GPIO ↔ 外设对应（DTS 适配用）
+# MAIN_V1.0 — A311D GPIO ↔ 外设对应（DTS 适配用）
 
 > SoC：Amlogic A311D
-> 数据来源：Protel2 网表解析（GPIO 网络名 = A311D 引脚名，网络另一端 = 底板连接）
+> 数据来源：MAIN_V1.0 全工程网表实测（415 元件，`netlist-dump/nl_parsed_full.json`）
 > 用途：写/改 device tree 时查 GPIO 归属与外设连接
 
 ## DTS 使用要点
@@ -11,8 +11,10 @@
 - 标准写法：`gpios = <&gpio GPIOX_19 GPIO_ACTIVE_HIGH>;`（有效电平按外设定）
 - 本表只给**硬件连接**；`GPIO_ACTIVE_*`、`input-enable` / `output-high` / `bias-pull-up` 等按外设需求在节点里填
 - `GPIOA_5` 在底板网表中未出现，但**主人 2026-11-10 确认**：`BT_WAKE_HOST_3V3` → CN2-42 → GPIOA_5
-  （AP6256 pin7 `BT_HOST_WAKE` 经 U39/1N5819 二极管到该脚，模块→HOST 方向）。
+  （AP6256 pin7 `BT_HOST_WAKE` 经 U33/1N5819 二极管到该脚，模块→HOST 方向）。
   即该脚在**核心板侧**布线，底板网表看不到。可按需用作 `host-wakeup-gpios`（先确认二极管极性）。
+- ⚠ V1.0 的 `GPIOAO_10/5/11` 网络名已改为 `SYS_LED_B`/`IR_IN`/`FAN_PWM`（CN3-37/75/79），
+  SoC 引脚不变，DTS 继续按 GPIOAO_10/5/11 写。
 
 ---
 
@@ -21,49 +23,51 @@
 ### GPIOA 组（→ 核心板 BTB）
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
 |------------|----------|----------|------|
-| GPIOA_0  | `&gpio GPIOA_0`  | CN230, R881, R922 | BTB，含电阻 |
-| GPIOA_1  | `&gpio GPIOA_1`  | CN232, R892, R912 | BTB，含电阻 |
-| GPIOA_2  | `&gpio GPIOA_2`  | CN236, R862, R872, R851, R1232 | BTB，含 0Ω/串联 |
-| GPIOA_3  | `&gpio GPIOA_3`  | CN238, R1242, FPC53 | BTB + FPC |
-| GPIOA_4  | `&gpio GPIOA_4`  | CN240, R1262, FPC54 | BTB + FPC |
-| GPIOA_6  | `&gpio GPIOA_6`  | CN244 | BTB |
-| GPIOA_7  | `&gpio GPIOA_7`  | CN246 | BTB |
-| GPIOA_8  | `&gpio GPIOA_8`  | CN248 | BTB |
-| GPIOA_9  | `&gpio GPIOA_9`  | CN250 | BTB |
-| GPIOA_10 | `&gpio GPIOA_10` | CN252 | BTB |
-| GPIOA_11 | `&gpio GPIOA_11` | CN254 | BTB |
-| GPIOA_12 | `&gpio GPIOA_12` | CN256 | BTB |
+| GPIOA_0  | `&gpio GPIOA_0`  | CN2-30, R77(4.7k 上拉), R81(0Ω)→U23.50 | PHY strap；厂商 BSP 用作 PCIe PERST# |
+| GPIOA_1  | `&gpio GPIOA_1`  | CN2-32, R78(4.7k 上拉), R80(0Ω)→U23.54 | PHY strap；厂商 BSP 用作 PCIe PEWAKE |
+| GPIOA_2  | `&gpio GPIOA_2`  | CN2-36, R74 上拉+R76 下拉分压, R75(0Ω)→U22.6 | **FUSB340 SEL/PCIE_EN**（strap） |
+| GPIOA_3  | `&gpio GPIOA_3`  | CN2-38, FPC2.3 | 屏 RST |
+| GPIOA_4  | `&gpio GPIOA_4`  | CN2-40, FPC2.4 | 屏 RS/DC |
+| GPIOA_6  | `&gpio GPIOA_6`  | CN2-44 | 引出 |
+| GPIOA_7  | `&gpio GPIOA_7`  | CN2-46 | 引出 |
+| GPIOA_8  | `&gpio GPIOA_8`  | CN2-48 | 引出 |
+| GPIOA_9  | `&gpio GPIOA_9`  | CN2-50 | 引出 |
+| GPIOA_10 | `&gpio GPIOA_10` | CN2-52 | 引出 |
+| GPIOA_11 | `&gpio GPIOA_11` | CN2-54 | 引出 |
+| GPIOA_12 | `&gpio GPIOA_12` | CN2-56 | 引出 |
 
 ### GPIOC 组（→ 核心板 BTB）
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
 |------------|----------|----------|------|
-| GPIOC_7  | `&gpio GPIOC_7`  | CN228, R902, R932 | BTB，含电阻 |
+| GPIOC_7  | `&gpio GPIOC_7`  | CN2-28, R79(4.7k 下拉), R82(0Ω)→U23.52 | PHY strap；厂商 BSP 用作 PCIe CLKREQ# |
 
 ### GPIOH 组（→ 核心板 BTB + FPC）
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
 |------------|----------|----------|------|
-| GPIOH_4  | `&gpio GPIOH_4`  | CN210, FPC326, FPC55 | BTB + FPC |
-| GPIOH_5  | `&gpio GPIOH_5`  | CN212, FPC328 | BTB + FPC |
-| GPIOH_6  | `&gpio GPIOH_6`  | CN214, FPC327, FPC58 | BTB + FPC |
-| GPIOH_7  | `&gpio GPIOH_7`  | CN216, FPC329, FPC56 | BTB + FPC |
-| GPIOH_8  | `&gpio GPIOH_8`  | R102(3.4kΩ), CN218, R1282, R1651 | BTB，已带上拉 |
+| GPIOH_4  | `&gpio GPIOH_4`  | CN2-10, FPC2.5 | 屏 MOSI（SPI1） |
+| GPIOH_5  | `&gpio GPIOH_5`  | CN2-12 | ⚠ 仅引出，FPC2 无连接 |
+| GPIOH_6  | `&gpio GPIOH_6`  | CN2-14, FPC2.8 | 屏 CS (SS0) |
+| GPIOH_7  | `&gpio GPIOH_7`  | CN2-16, FPC2.6 | 屏 SCLK |
+| GPIOH_8  | `&gpio GPIOH_8`  | CN2-18, R12, R135.1 | 屏背光 EN（Q14 PNP 高边） |
 
-### GPIOX 组（→ 板载 IC / BTB）
+### GPIOX 组（→ AP6256 WiFi/BT）
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
 |------------|----------|----------|------|
-| GPIOX_6  | `&gpio GPIOX_6`  | CN340, U4012 | BTB + 板载 IC |
-| GPIOX_7  | `&gpio GPIOX_7`  | CN342, U4013 | BTB + 板载 IC |
-| GPIOX_19 | `&gpio GPIOX_19` | CN338, U406  | BTB + 板载 IC |
+| GPIOX_6  | `&gpio GPIOX_6`  | CN3-40, U34.12 | AP6256 `WL_REG_ON`（sdio_pwrseq reset） |
+| GPIOX_7  | `&gpio GPIOX_7`  | CN3-42, U34.13 | AP6256 功能脚 |
+| GPIOX_19 | `&gpio GPIOX_19` | CN3-38, U34.6  | AP6256 功能脚 |
 
 ---
 
 ## 二、AO 域 — `&gpio_ao`
 
-### GPIOAO 组（→ 板载 IC / BTB）
+### GPIOAO 组（→ 核心板 BTB / 底板 IC）
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
 |------------|----------|----------|------|
-| GPIOAO_6  | `&gpio_ao GPIOAO_6`  | CN345, U92 | BTB + 板载 IC |
-| GPIOAO_11 | `&gpio_ao GPIOAO_11` | CN379, U84, R1581 | BTB + 板载 IC |
+| GPIOAO_6  | `&gpio_ao GPIOAO_6`  | CN3-45 | 引出 |
+| GPIOAO_10 | `&gpio_ao GPIOAO_10` | 网络名 `SYS_LED_B`(CN3-37) → R102(0Ω) → R103(100Ω) → Q8 → LED4 | 运行灯，`ACTIVE_HIGH` |
+| GPIOAO_5  | `&gpio_ao GPIOAO_5`  | 网络名 `IR_IN`(CN3-75) → R109(100Ω) → U32 IR 接收 | `ACTIVE_LOW` |
+| GPIOAO_11 | `&gpio_ao GPIOAO_11` | 网络名 `FAN_PWM`(CN3-79) → R132(100Ω) → Q13(2N7002) → R131(22Ω) → FPC1 | 风扇 PWM，`&pwm_AO_ab` 0(A) |
 
 > AO 域 GPIO 在系统休眠时仍保持，适合做唤醒/电源相关管教；若这些脚用于 PMIC/电源使能，优先放 ao 域节点。
 
@@ -73,15 +77,12 @@
 
 | 连接类型 | 位号 | 对应 GPIO（DTS） |
 |----------|------|------------------|
-| 核心板 BTB（CN2xx） | CN210/212/214/216/218/228/230/232/236/238/240/244/246/248/250/252/254/256/338/340/342/345/379 | `&gpio` GPIOH_4~8 / GPIOC_7 / GPIOA_0~12 / GPIOX_6/7/19；`&gpio_ao` GPIOAO_6/11 |
-| 软排线（FPCxx） | FPC53/54/55/56/58/326/327/328/329 | `&gpio` GPIOA_3/4、GPIOH_4~7 |
-| 板载 IC（Uxx） | U92, U84, U406, U4012, U4013 | `&gpio_ao` GPIOAO_6/11；`&gpio` GPIOX_6/7/19 |
+| 核心板 BTB（CN2/CN3） | CN2-10~56, CN2-28/30/32/36/38/40, CN3-37/38/40/42/45/75/79 | `&gpio` GPIOH_4~8 / GPIOC_7 / GPIOA_0~12 / GPIOX_6/7/19；`&gpio_ao` GPIOAO_5/6/10/11 |
+| 软排线（FPC2 屏座） | FPC2.3/4/5/6/8 | `&gpio` GPIOA_3/4、GPIOH_4/6/7 |
+| 板载 IC（U34 AP6256） | U34.6/12/13 | `&gpio` GPIOX_19/6/7 |
 
 ---
 
-## 四、待补（全工程多页网表导出后回填）
-- **U92 / U84 / U406 / U4012 / U4013 型号与功能** → 决定这些 GPIO 挂什么 device node（如 expander / codec / 触控等）
-- **CN2xx / FPCxx 连接器型号**
-- 各 GPIO 的实际**功能方向**（输入/输出、中断、复用功能）——网表只给连接，不给功能，需对照原理图标注或询问
-
-> 注：U92/U84/U406/U4012/U4013 的型号不在当前导出页（power 页）组件段内，需重连 立创EDA 导出全工程网表补齐，才能确定 DTS 里用什么 compatible / 挂哪个节点。
+## 四、待确认
+- 各 GPIO 的实际**功能方向**（输入/输出、中断、复用功能）——网表只给连接，不给功能，需对照原理图标注或询问。
+- GPIOA_0/1、GPIOC_7 同时接 PHY strap（U23）与厂商 BSP 的 PCIe 功能，两者如何共存需对照核心板原理图确认。

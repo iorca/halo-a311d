@@ -217,12 +217,12 @@ A311D 的 PCIe 与 USB3 共用同一个 combo PHY（`usb3_pcie_phy`）：
 PHY 归属**编译期定死**（`#phy-cells = <1>`），运行期只改 SEL 只能换物理通路，
 SoC 内部仍按 dtb 写死的那一侧枚举 → 失效。所以必须**冷切换：重启时选对应 dtb**。
 
-### 硬件：R85 / R87 选贴，SEL 是 strap
+### 硬件：R74 / R76 选贴，SEL 是 strap
 
 ```
-GPIOA_2 ──┬── R86(0Ω)  ──→ U28.6 (FUSB340 SEL)
-          ├── R87(4.7k) ──→ A_3V3   上拉   → 贴这个 = PCIe
-          └── R85(4.7k) ──→ GND     下拉   → 贴这个 = USB3.0（默认）
+GPIOA_2 ──┬── R75(0Ω)  ──→ U22.6 (FUSB340 SEL)
+          ├── R74(4.7k) ──→ A_3V3   上拉   → 贴这个 = PCIe
+          └── R76(4.7k) ──→ GND     下拉   → 贴这个 = USB3.0（默认）
 ```
 
 **必须二选一，不能都不贴**（FUSB340 规格书：*"must not float"*）；两颗都贴则被分压成
@@ -474,7 +474,7 @@ Amlogic PWM 控制器**两两配对**（AB / CD / EF），每个控制器 2 个�
 
 ## 以太网
 
-PHY = **U23 = YT8531H-CA**（裕太微 Motorcomm，网表实测；Pin-to-Pin 兼容 RTL8211F）。
+PHY = **U17 = YT8531H-CA**（裕太微 Motorcomm，网表实测；Pin-to-Pin 兼容 RTL8211F）。⚠ V0.3 时 PHY 是 U23，V1.0 改位号 U23 让给了 M.2 连接器（APCI0107-P001A）
 RGMII 千兆，`reg = <1>`（strap 实测），`phy-mode = "rgmii"`，**RGMII 两端都不加延时**：
 
 ```dts
@@ -897,7 +897,8 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 | [docs/DTS适配要求.md](docs/DTS适配要求.md) | DTS 适配要求与检查项 |
 | [docs/GPIO_外设对应表.md](docs/GPIO_外设对应表.md) | GPIO 与外设对应关系 |
 | [docs/GPIO_用于DTS适配.md](docs/GPIO_用于DTS适配.md) | DTS 用到的 GPIO 汇总 |
-| [docs/MAIN_V0.3_核验报告.md](docs/MAIN_V0.3_核验报告.md) | 板级核验结果 |
+| [docs/MAIN_V0.3_核验报告.md](docs/MAIN_V0.3_核验报告.md) | 板级核验结果（V0.3 历史记录）|
+| [docs/MAIN_V1.0_变更说明.md](docs/MAIN_V1.0_变更说明.md) | V0.3→V1.0 硬件变化与引脚核验结论（网表实测）|
 | [docs/与厂家DTS比对清单.md](docs/与厂家DTS比对清单.md) | 与厂商 DTS 的差异清单 |
 | [docs/厂商DTS差异清单.md](docs/厂商DTS差异清单.md) | 差异明细 |
 | `docs/vendor_dts/` | 厂商 DTS 原文（`pro-a311d.dts` 等）|

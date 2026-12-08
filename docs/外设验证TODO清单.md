@@ -1,6 +1,6 @@
 # 外设验证 TODO 清单
 
-> 生成：2026-11-10 · 数据源：`netlist-dump/nl_parsed_full.json`（495 元件 / 393 网络）、
+> 生成：2026-11-10 · 数据源：`netlist-dump/nl_parsed_full.json`（**2026-12-08 已同步为 V1.0：415 元件 / 335 网络**）、
 > `nl_values.json`、`nl_verify.net`、`dt/meson-halo-a311d.dts`、
 > `docs/DTS适配要求.md`、USB 真机回读日志。
 > 范围：主人指定的 5 项未验证外设。**USB 部分已搁置**，本清单只记录现状与卡点，不安排动作。
@@ -22,11 +22,11 @@
 
 | # | 外设 | 网表位号 | DTS 现状 | 已验证 | 优先级 | 阻塞项 |
 |---|---|---|---|---|---|---|
-| 1 | 温湿度传感器 | U42 = SHT40（**实贴 0x44**）；U45 I2C 悬空 | `&i2c3` + `sht40@44` | ✅ **PASS** | 完成 | — |
-| 2 | SDIO 网卡 AP6256 | U40 | `&sd_emmc_a` + `wifi@1` + pwrseq | ❌ | P1 | 真机 `mmc2: error -84`；**BT 已修并 PASS**；走线时序已排除（第 9 节） |
-| 3 | M.2 | U29 = APCI0107-P001A | USB3 变体 `&pcie disabled` | ❌ | P1 | 必须先冷切换到 `-pcie.dtb` |
-| 4 | SPI 屏 ST7735S | FPC5 (8P) | `&spicc1` + `display@0` (`sitronix,st7735r`) | ✅ **PASS（软件侧）** | 完成 | 源码已双分支提交；仅剩目视确认 |
-| 5 | USB3.0 Hub | U31 = SL6341D | 无需节点（标准 hub） | ⚠ 部分 | **搁置** | VBUSVALID 被核心板挡住，测不了 |
+| 1 | 温湿度传感器 | **U35** = SHT40（**实贴 0x44**，V1.0 位号，V0.3 为 U42）；U45 V1.0 已删除 | `&i2c3` + `sht40@44` | ✅ **PASS** | 完成 | — |
+| 2 | SDIO 网卡 AP6256 | **U34**（V1.0 位号，V0.3 为 U40）| `&sd_emmc_a` + `wifi@1` + pwrseq | ❌ | P1 | 真机 `mmc2: error -84`；**BT 已修并 PASS**；走线时序已排除（第 9 节） |
+| 3 | M.2 | **U23** = APCI0107-P001A（V1.0 位号，V0.3 为 U29）| USB3 变体 `&pcie disabled` | ❌ | P1 | 必须先冷切换到 `-pcie.dtb` |
+| 4 | SPI 屏 ST7735S | **FPC2** (8P，V1.0 位号，V0.3 为 FPC5) | `&spicc1` + `display@0` (`sitronix,st7735r`) | ✅ **PASS（软件侧）** | 完成 | 源码已双分支提交；仅剩目视确认 |
+| 5 | USB3.0 Hub | **U24** = SL6341D（V1.0 位号，V0.3 为 U31）| 无需节点（标准 hub） | ⚠ 部分 | **搁置** | VBUSVALID 被核心板挡住，测不了 |
 
 **通用准备**（每项都要）
 ```bash
@@ -77,17 +77,17 @@ CD1B = **0x46**）推断「dts 写 `sht40@44` 永远 probe 不上」，并建议
 ### 网表连线（仅作参考，型号不可信）
 | 器件 | bom | 供电 | I2C |
 |---|---|---|---|
-| **U42** | yes | pin3 = A_3V3，pin4/5 = GND | pin1 `TOUCH_I2C_SDA` → CN2.62 (GPIOA_14) + FPC3.17；pin2 `TOUCH_I2C_SCL` → CN2.64 (GPIOA_15) + FPC3.18 → **落在 i2c-1** |
-| **U45** | yes | pin3 = **VDDIO_AO18 (1.8V)** | pin1/2 `I2C_AO_S0_SDA/SCL` **各只有 1 个连接点 = 全悬空、无上拉** → i2c-0 无设备，吻合 |
+| **U35** | yes | pin3 = A_3V3，pin4/5 = GND | pin1 `TOUCH_I2C_SDA` → CN2.62 (GPIOA_14) + R128 上拉；pin2 `TOUCH_I2C_SCL` → CN2.64 (GPIOA_15) + R129 上拉 → **落在 i2c-1** |
+| ~~**U45**~~ | **V1.0 已删除** | V0.3：pin3 = VDDIO_AO18 (1.8V) | V0.3 时 pin1/2 `I2C_AO_S0_SDA/SCL` 各仅 1 个连接点 = 全悬空 → i2c-0 无设备，吻合 |
 
-`docs/DTS适配要求.md:673`「U42/U45 两颗都贴装、分挂两个控制器、同地址 0x44 合法」——
+`docs/DTS适配要求.md` 旧版「U42/U45 两颗都贴装、分挂两个控制器、同地址 0x44 合法」——
 与网表和真机都矛盾，**作废**；`:688` 与 dts 头部注释「U45 I2C 单端悬空、已移除」才是对的。
 
 ---
 
 ## 2. SDIO 网卡 AP6256（P1）
 
-### 硬件事实（网表，U40 bom=yes）
+### 硬件事实（网表，V1.0：U34 bom=yes；V0.3 为 U40）
 | 功能 | U40 引脚 | 网络 → 去向 |
 |---|---|---|
 | SDIO D2/D3/CMD/CLK/D0/D1 | 14/15/16/17/18/19 | `WIFI_SD_*` → CN3.44/46/48/50/52/54，串阻 R138~R143，CMD 有 R144 上拉 |
@@ -227,17 +227,17 @@ lsblk ; dmesg | grep -i nvme              # 插 NVMe 后 PASS：出现 nvme0n1
 
 ## 4. SPI 屏 ST7735S —— ✅ 软件侧已验证通过（2026-11-10 真机，COM22）
 
-### 硬件事实（网表，FPC5 = 5001-FPC0520-08R1-00-B，8P，bom=yes）
+### 硬件事实（网表，V1.0：FPC2 翻盖式 8P 0.5mm；V0.3 为 FPC5 = 5001-FPC0520-08R1-00-B）
 | FPC5 脚 | 网络 | 去向 | 作用 |
 |---|---|---|---|
-| 1 | `SPI_LEDA` | R164.1 → Q15(MMBT3906 **PNP** 高边) ← GPIOH_8 | 背光阳极（**拉低导通 = 亮**） |
+| 1 | `SPI_LEDA` | R133.1 → Q14(MMBT3906 **PNP** 高边) ← GPIOH_8 | 背光阳极（**拉低导通 = 亮**） |
 | 2 / 9 / 10 | GND | — | 地 |
 | 3 | `GPIOA_3` | CN2.38, R124 | 屏 RST（低有效） |
 | 4 | `GPIOA_4` | CN2.40, R126 | 屏 RS/DC（高=data） |
-| 5 | `GPIOH_4` | CN2.10, FPC3.26 | **MOSI** |
-| 6 | `GPIOH_7` | CN2.16, FPC3.29 | **SCLK** |
+| 5 | `GPIOH_4` | CN2.10 | **MOSI**（V1.0 FPC2.5） |
+| 6 | `GPIOH_7` | CN2.16 | **SCLK**（V1.0 FPC2.6） |
 | 7 | A_3V3 | — | 屏供电 |
-| 8 | `GPIOH_6` | CN2.14, FPC3.27 | **CS** |
+| 8 | `GPIOH_6` | CN2.14 | **CS**（V1.0 FPC2.8） |
 
 **没有 MISO 脚**（裸屏只写）。上游 `pinctrl-meson-g12a.c:186-189` 与网表完全一致：
 `spi1_mosi=GPIOH_4 / miso=GPIOH_5 / ss0=GPIOH_6 / clk=GPIOH_7`。
