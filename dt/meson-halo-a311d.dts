@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Althea A311D (MAIN_V0.3) — USB3.0 变体
+ * Althea A311D (MAIN_V1.0) — USB3.0 变体
  * 派生自 Khadas VIM3，骨架为 mainline 6.18。
  * 另一变体：meson-halo-a311d-pcie.dts（&pcie okay / &usb disabled）。
  * 两者只差 FUSB340 对 usb3_pcie_phy 的归属，见 docs/冷切换使用说明.md。
@@ -18,7 +18,7 @@
 #include "meson-g12b-a311d.dtsi"
 
 / {
-	model = "Althea A311D (MAIN_V0.3)";
+	model = "Althea A311D (MAIN_V1.0)";
 	compatible = "althea,a311d", "amlogic,a311d", "amlogic,g12b";
 
 	aliases {
@@ -159,7 +159,7 @@
 	};
 
 	/* 风扇 PWM：pwm_AO_cd 的 D 通道已被 vddcpu_b 占用，改用 pwm_AO_ab(A)/GPIOAO_11。
-	 * 驱动电路 layout 未完成，本节点仅预留通道，风扇不会转。 */
+	 * V1.0 驱动电路已贴：GPIOAO_11 → CN3-79 → R132 → Q13(2N7002) 低边 → R131 → FPC1 风扇座。 */
 	fan_pwm: fan-pwm {
 		compatible = "pwm-fan";
 		pwms = <&pwm_AO_ab 0 1250 0>;
@@ -303,21 +303,22 @@
 	};
 };
 
-/* U42 SHT40 —— I2C3 @ GPIOA_14(SDA)/GPIOA_15(SCL) */
+/* U35 SHT40 —— I2C3 @ GPIOA_14(SDA)/GPIOA_15(SCL)（CN2-62/64）。
+ * ADDR 脚接地 → 0x44；R128/R129 4.7kΩ 上拉 A_3V3。V0.3 的 U42 同位同址，V1.0 换位号。 */
 &i2c3 {
 	status = "okay";
 	pinctrl-0 = <&i2c3_sda_a_pins>, <&i2c3_sck_a_pins>;
 	pinctrl-names = "default";
 	clock-frequency = <100000>;
 
-	sht40_ee: sht40@44 {
+	sht40_u35: sht40@44 {
 		compatible = "sensirion,sht4x";
 		reg = <0x44>;
 	};
 };
 
-/* AO 域 I2C 控制器保留但不挂设备：U45 的 SDA/SCL 在网表上悬空，
- * 板上也没有 RTC 芯片。 */
+/* AO 域 I2C 控制器保留但不挂设备：V0.3 的 U45（第二颗 SHT40）I2C 线单端
+ * 悬空，V1.0 已删该器件；板上也无 RTC 芯片。 */
 &i2c_AO {
 	status = "okay";
 	pinctrl-0 = <&i2c_ao_sck_pins>, <&i2c_ao_sda_pins>;

@@ -408,28 +408,25 @@ dtc -I dts -O dtb -o /tmp/out.dtb /tmp/out.dts
 
 | 功能 | 引脚 | 极性 / 备注 |
 |---|---|---|
-| 运行灯 LED4 | GPIOAO_10 | `ACTIVE_HIGH`（Q8 NPN 低边 + R110 100Ω）|
-| 红外接收 | GPIOAO_5 | `ACTIVE_LOW`（U38 IRM-V838M3）|
-| SPI 屏 MOSI/MISO | GPIOH_4 / GPIOH_5 | 硬件 SPI1 |
+| 运行灯 LED4 | GPIOAO_10 | `ACTIVE_HIGH`（Q8 NPN 低边 + R103 100Ω；信号经 CN3-37 `SYS_LED_B` 进底板）|
+| 红外接收 | GPIOAO_5 | `ACTIVE_LOW`（U32 IRM-V838M3；输出经 R109 100Ω → CN3-75 `IR_IN`）|
+| SPI 屏 MOSI | GPIOH_4 | 硬件 SPI1；⚠ V1.0 的 FPC2 座**无 MISO 脚**（GPIOH_5 仅引出到 CN2-12），屏只写不读 |
 | SPI 屏 CS (SS0) | **GPIOH_6** | `ACTIVE_LOW` |
 | SPI 屏 SCLK | **GPIOH_7** | ⚠ 与 CS 别弄反 |
 | 屏 RST / RS | GPIOA_3 / GPIOA_4 | 普通 GPIO |
-| 屏背光 EN | GPIOH_8 | `ACTIVE_LOW`（Q15 MMBT3906 PNP 高边）|
+| 屏背光 EN | GPIOH_8 | `ACTIVE_LOW`（Q14 MMBT3906 PNP 高边，经 R135 1kΩ）|
 | FUSB340 SEL | GPIOA_2 | LOW=USB3.0 / HIGH=PCIe（strap，不是输出）|
 | PCIe PERST# | GPIOA_0 | `ACTIVE_LOW`（R88 4.7k 上拉 A_3V3）|
 | PCIe PEWAKE | GPIOA_1 | R89 4.7k 上拉 |
 | PCIe CLKREQ# | GPIOC_7 | `ACTIVE_LOW`（R90 4.7k 下拉）|
-| **U42 SHT40**（温湿度，装在 SoC 背面）| GPIOA_14/A15 | `&i2c3` ✅ 已启用，地址 0x44 |
+| **U35 SHT40**（温湿度，debug 页）| GPIOA_14/A15 | `&i2c3` ✅ 已启用，地址 0x44（ADDR 脚接地）；R128/R129 4.7kΩ 上拉 A_3V3 |
 | 散热风扇 PWM | GPIOAO_11 | `&pwm_AO_ab` 0(A)，见下方 PWM 分配 |
 
-⚠ **U45 (第二颗 SHT40) 硬件已删除**：网表（`netlist-dump/nl_parsed_full.json`）显示
-`I2C_AO_S0_SCL` / `I2C_AO_S0_SDA` **各只有 1 个连接点**（就是 U45 自己）——
-信号线单端悬空，既没接 SoC 的 AO I2C 引脚，也没有上拉电阻。
-对比 U42 所在的 `TOUCH_I2C_SCL/SDA` 直连 CN2-64/62 → GPIOA_15/A14。
-→ 这颗器件收不到 ACK，驱动永远探测不到它，写节点只是误导。
-
-⚠ 同理，**`rtc@51` (hym8563) 也已移除**：本板 495 个元件里没有任何 RTC 芯片，
-该节点是从厂商 BSP 抄来的，本板无对应硬件。
+⚠ **U45 (第二颗 SHT40) 与 RTC 在 V1.0 已彻底删除**：V0.3 网表上 U45 的
+`I2C_AO_S0_SCL` / `I2C_AO_S0_SDA` 各只有 1 个连接点（就是 U45 自己）——信号线单端
+悬空，既没接 SoC 的 AO I2C 引脚，也没有上拉电阻，写节点只是误导；`rtc@51`
+(hym8563) 同理，V0.3 的 495 个元件里就没有 RTC 芯片，节点是从厂商 BSP 抄来的。
+V1.0 网表（`netlist-dump/nl_parsed_full.json`，415 元件）里两者均不存在，DTS 无需再动。
 
 `&i2c_AO` 控制器本身保留（AO 域 I2C 引出到 CN3-69/71），但**不挂任何设备节点**。
 
@@ -443,7 +440,7 @@ Amlogic PWM 控制器**两两配对**（AB / CD / EF），每个控制器 2 个�
 | VDDCPU_A（A73 大核供电）| `&pwm_ab` **0**(A) | GPIOE_2 | `pwm_a_e_pins` | **核心板** |
 | VDDCPU_B（A53 小核供电）| `&pwm_AO_cd` **1**(D) | GPIOE_1 | `pwm_ao_d_e_pins` | **核心板** |
 | 32.768kHz（AP6256 WiFi 时钟）| `&pwm_ef` **0**(E) | GPIOX_16 | `pwm_e_pins` | 核心板 |
-| **散热风扇** | `&pwm_AO_ab` **0**(A) | **GPIOAO_11** | `pwm_ao_a_pins` | 底板 |
+| **散热风扇** | `&pwm_AO_ab` **0**(A) | **GPIOAO_11** | `pwm_ao_a_pins` | 底板（V1.0 驱动电路已贴：Q13 2N7002 低边 + R132 100Ω + FPC1 风扇座） |
 
 ⚠ **两个必须知道的约束**：
 
@@ -881,14 +878,14 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 
 | 项 | 说明 |
 |---|---|
-| **已从 TF 卡启动 Armbian，剩余功能待验** | 2026-11-09 12:25 清除 eMMC 三处 FIP 后跑通（`root@halo-a311d`，根在 TF 卡）。**尚未验证**：YT8531H-CA 以太网链路、冷切换 `gpio read 51` 的真机值、PCIe/USB3.0 两种 dtb 变体实际切换结果、音频/风扇（硬件本就未做）。见「刷写与启动顺序」|
+| **已从 TF 卡启动 Armbian，剩余功能待验** | 2026-11-09 12:25 清除 eMMC 三处 FIP 后跑通（`root@halo-a311d`，根在 TF 卡）。**尚未验证**：YT8531H-CA 以太网链路、冷切换 `gpio read 51` 的真机值、PCIe/USB3.0 两种 dtb 变体实际切换结果、音频/风扇（V1.0 风扇电路已贴但未上机验证）。见「刷写与启动顺序」|
 | `gpio read` 编号 | 51 是按「periphs 先探测」推的。上机若「贴了上拉却读到 LOW」，改 `althea_sel_num=66` 即可，不需重编 |
 | 音频 | **完全不使用音频功能**。DTS 里 TDM/PDM/声卡相关节点（`&tdmif_a`、`&tdmin_a`、`&tdmout_a`、`&toddr_a~c` 等）全部不使能 |
-| **散热风扇不转** | PWM 通道已在 DTS 里配好（`&pwm_AO_ab` 0(A) / GPIOAO_11），但**驱动电路（MOSFET + 续流二极管）layout 尚未完成** —— 网表上 `PWM_FAN` 只连一颗 1N5819WT 二极管，无风扇连接器、无 MOSFET。`/sys/class/pwm/` 会有该通道但无负载 |
-| **风扇温度联动未做** | SHT40（U42，装在 SoC 背面）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。待layout 定稿、拿到实物后做 |
+| **散热风扇不转** | V0.3 时驱动电路未贴（`PWM_FAN` 只连一颗 1N5819WT）。**V1.0 已补齐**：GPIOAO_11 → CN3-79 `FAN_PWM` → R132 100Ω → Q13(2N7002) 低边开关 → R131 22Ω → FPC1 风扇座。硬件通了，剩下是 thermal-zones 联动（见下行） |
+| **风扇温度联动未做** | SHT40（U35，debug 页）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。V1.0 风扇电路已贴，可上机实测后定阈值 |
 | 降频保护用默认值 | `cpu-thermal` 的 85/95/110°C 三档 + cooling-map 65%/72% 都是上游默认值，未按本板散热能力调整 |
 | `clock-latency-ns` 缺失 | 上游 18 个 OPP 档里只有两个 1.0 GHz 各带 `= <50000>`，其余 16 档缺省 → 内核按全表最大值 50 µs 算。补齐需要**实测**电压切换时间 |
-| U45 SHT40 | **硬件已删除**。网表上其 I2C 线单端悬空（无 SoC 端、无上拉），本就读不到，DTS 里也已移除 |
+| U45 SHT40 / RTC | **硬件已删除**（V0.3 时网表上 I2C 线单端悬空本就不可读；V1.0 网表已无此器件）。DTS 里从未挂节点，无需处理 |
 
 ---
 
