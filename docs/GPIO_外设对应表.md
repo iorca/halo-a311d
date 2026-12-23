@@ -29,6 +29,7 @@
 | GPIOA_10 | CN2-52 | 引出 |
 | GPIOA_11 | CN2-54 | 引出 |
 | GPIOA_12 | CN2-56 | 引出 |
+| **GPIOA_13**（V1.2） | CN2-58, R94(10k 下拉 GND, 贴) / R4(10k 上拉 VCC3.3V, BOM=no), Q10.1(DTC143ZM **NPN**) → Q9(WPM1481-6-HXY P-MOS) | **PCIE_3V3 电源使能**（高有效 → Q10 拉低 Q9 栅极 → 3.3V 送 M.2；DTS `regulator-pcie-3v3`） |
 
 > GPIOA_5 在底板网表中未出现：`BT_WAKE_HOST_3V3`(CN2-42) 走 U33(1N5819) 二极管
 > （AP6256 pin7 `BT_HOST_WAKE`），属核心板侧布线。
