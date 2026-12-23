@@ -285,10 +285,10 @@ fi
 > 但只在 `BOOTSCRIPT_FORCE_UPDATE == yes || ! -f /boot/boot.cmd` 时才跑 ——
 > 那是设备上首次装/升级 bsp-cli 用的，与镜像构建路径相互独立。
 
-### ⚠ GPIO 必须写数字 51，符号名无效
+### ⚠ GPIO 必须写数字 66，符号名无效
 
 ```bash
-gpio read althea_sel 51
+gpio read althea_sel 66
 ```
 
 `GPIOA_2` / `A_2` / `FUSB340_SEL` **三种都解析不了**，只会打印 `GPIO: 'x' not found`
@@ -298,26 +298,35 @@ gpio read althea_sel 51
 - `drivers/gpio/gpio-uclass.c:176` 用**前缀匹配**，`"GPIOA_2"` vs `"periphs-banks"` 不匹配
 - 标签查找（`gpio-uclass.c:128`）只匹配已 request 的脚；`gpio-line-names` 需 `CONFIG_DM_GPIO_LOOKUP_LINE_NAME`
 
-**51 的推导**：periphs banks 顺序 `Z(0-15) H(16-24) BOOT(25-40) C(41-48) A(49-64) X(65-84)`
-（`pinctrl-meson-g12a.c:1205`，`num_pins=85`，`pin_base=EE_OFF=15`）→ GPIOA_2 偏移 `49+2=51`；
-`gpio_base` 按探测顺序累加，periphs 节点（`meson-g12-common.dtsi:271`）早于 aobus（`:1759`）
-→ base=0 → **51**。备选型 `66`。
+**GPIO 编号规则（A311D / G12B，U-Boot 全局号）**：
+`gpio_renumber()`（`gpio-uclass.c`）按各 bank 的 `gpio_count` 累加分配 `gpio_base`。
+本板 U-Boot 2026.04 中 **aobus 先 probe**，占去全局 0–14（GPIOAO_0~11 + GPIOE_0~2，
+共 15 个脚），因此 periphs bank 的 `gpio_base = 15`：
 
-> 备选型 66 的来源：**不是** `51 + EE_OFF`（`EE_OFF=15` 是 periphs 的 pin_base，
-> 与这里无关 —— 别把两个 15 混为一谈）。66 = `15 + 51`，
-> 那个 15 来自 **aobus bank 的 gpio_count**（`gpio-uclass.c` 的 `gpio_renumber()`
-> 按各 bank 的 gpio_count 累加分配 base）→ 66 对应「AO 先探测」的排布，
-> 51 对应「periphs 先探测」。上机若「贴了上拉却读到 LOW」，改
-> `/boot/armbianEnv.txt` 的 `althea_sel_num=66` 即可，不需重编。
+| periphs bank | 全局号范围 |
+|---|---|
+| Z | 15–30 |
+| H | 31–39 |
+| BOOT | 40–55 |
+| C | 56–63 |
+| **A** | **64–79** |
+| X | 80–99 |
+
+⇒ **GPIOA_2 = 15（aobus base）+ 49（A 组起点）+ 2 = 66**。
+
+⚠ **51 已作废**：那是只算 periphs 内偏移（49+2=51）、漏掉 aobus base=15 的旧推导，
+用它读错脚 → 可能选到 `-pcie.dtb` 导致 USB 全静默。默认 66 已写入
+`boot/boot-meson64.cmd:162`，需要覆盖时在 `/boot/armbianEnv.txt` 写
+`althea_sel_num=66`；**任何地方都不要再写 51**。
 
 依赖 `CONFIG_CMD_GPIO` + `CONFIG_CMD_GPIO_READ`（已在 board conf 的
 `post_config_uboot_target__extra_configs_for_halo_a311d()` 里打开）。
-
-上机在串口看这几行即可确认：
+`gpio read` 是 **U-Boot 命令**，不是 Linux 命令；平时不用手敲，开机串口看：
 ```
-althea: SEL(gpio 51 = GPIOA_2) = 1
-althea: SEL=HIGH -> PCIe
-althea: fdtfile=amlogic/meson-halo-a311d-pcie.dtb
+gpio: pin 66 (gpio 66) value is 0
+althea: SEL(gpio 66 = GPIOA_2) = 0
+althea: SEL=LOW -> USB3.0
+althea: fdtfile=amlogic/meson-halo-a311d.dtb
 ```
 
 详见 [docs/冷切换使用说明.md](docs/冷切换使用说明.md)。
