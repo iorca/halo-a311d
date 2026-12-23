@@ -22,7 +22,7 @@
 #   - 2026-10-21 方向订正：我一度改成「由 u-boot 驱动 SEL」，**这是错的**；
 #     SEL 由电阻决定，u-boot 只**读**它。
 
-echo "MAIN_V0.3 mode select by FUSB340 SEL (strap)"
+echo "MAIN_V1.2 mode select by FUSB340 SEL (strap)"
 
 # ⚠ 必须用**数字编号**：meson 的 bank_name 是 "periphs-banks"，
 #   符号名 "GPIOA_2"/"A_2" 前缀匹配必然失败（详见 boot/boot-meson64.cmd 注释）。

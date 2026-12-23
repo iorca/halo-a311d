@@ -13,9 +13,9 @@ The factory default maps LED0 to the 10Mbps link indicator, LED1 to the
 100Mbps link indicator and LED2 to the 1000Mbps link indicator, each
 blinking on TX/RX activity.  A board that wires only two of the three
 pins to a connector therefore ends up with the wrong LED lit for the
-negotiated speed: on this board LED1 drives the green connector LED
-and LED2 the yellow one, so a 1000Mbps link lights the yellow LED and
-leaves the green one dark.
+negotiated speed: on MAIN_V1.2 LED1 drives the yellow connector LED
+(EXT_0xA00D = 0x2600, activity blinking) and LED2 the green one
+(EXT_0xA00E = 0x0070, link on at any speed).
 
 Two changes are needed:
 
