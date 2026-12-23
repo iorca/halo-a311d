@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * Althea A311D (MAIN_V0.3) — USB3.0 变体
+ * Althea A311D (MAIN_V1.2) — USB3.0 变体
  * 派生自 Khadas VIM3，骨架为 mainline 6.18。
  * 另一变体：meson-halo-a311d-pcie.dts（&pcie okay / &usb disabled）。
  * 两者只差 FUSB340 对 usb3_pcie_phy 的归属，见 docs/冷切换使用说明.md。
@@ -18,7 +18,7 @@
 #include "meson-g12b-a311d.dtsi"
 
 / {
-	model = "Althea A311D (MAIN_V0.3)";
+	model = "Althea A311D (MAIN_V1.2)";
 	compatible = "althea,a311d", "amlogic,a311d", "amlogic,g12b";
 
 	aliases {
@@ -88,7 +88,7 @@
 		regulator-always-on;
 	};
 
-	/* MT9700 EN 已改电阻上拉常开 → GPIOAO_11 释放，不做 GPIO 使能 */
+	/* U32(MT9700) EN 由 R101(27k→DC_INB)/R100(10k→GND) 分压自动使能，不占 GPIO */
 	vcc_3v3: regulator-vcc-3v3 {
 		compatible = "regulator-fixed";
 		regulator-name = "VCC_3V3";
@@ -116,7 +116,7 @@
 		regulator-always-on;
 	};
 
-	/* LED4: NPN 低边开关，高电平点亮 → GPIO_ACTIVE_HIGH。
+	/* LED3(蓝灯) 由 Q6(NMOS) 低边开关，高电平点亮 → GPIO_ACTIVE_HIGH。
 	 * 属性名必须是 linux,default-trigger / default-state（旧名内核不读）。 */
 	leds {
 		compatible = "gpio-leds";
@@ -159,7 +159,7 @@
 	};
 
 	/* 风扇 PWM：pwm_AO_cd 的 D 通道已被 vddcpu_b 占用，改用 pwm_AO_ab(A)/GPIOAO_11。
-	 * 驱动电路 layout 未完成，本节点仅预留通道，风扇不会转。 */
+	 * 新底板 FAN_PWM → R127 → Q11(NMOS) → CN7，风扇驱动已实装。 */
 	fan_pwm: fan-pwm {
 		compatible = "pwm-fan";
 		pwms = <&pwm_AO_ab 0 1250 0>;
@@ -236,15 +236,14 @@
 };
 
 /* YT8531H-CA @ MDIO addr 1（VIM3 是 0）。
- * phy-mode="rgmii" + amlogic,tx-delay-ns=<2>；不要写 rx-internal-delay-ps，
- * 不要用 rgmii-id/rgmii-rxid，底板 R62/R70 不贴（真机 1Gbps 验证）。 */
+ * R72/R78 上拉开启 PHY TX/RX 双向延时，R76/R68 下拉不贴；
+ * 故 MAC 侧不再加延时：phy-mode="rgmii-id"，不写 amlogic,tx-delay-ns。 */
 &ethmac {
 	pinctrl-0 = <&eth_pins>, <&eth_rgmii_pins>;
 	pinctrl-names = "default";
 	status = "okay";
-	phy-mode = "rgmii";
+	phy-mode = "rgmii-id";
 	phy-handle = <&external_phy>;
-	amlogic,tx-delay-ns = <2>;
 };
 
 &ext_mdio {
@@ -256,10 +255,10 @@
 		interrupt-parent = <&gpio_intc>;
 		interrupts = <IRQID_GPIOZ_14 IRQ_TYPE_EDGE_FALLING>;
 
-		/* LED1(绿)/LED2(黄) 与 CFG_LDO 复用；0x2670 = 任意速率链路 + 活动，
-		 * 0x2640 = 1000M 链路 + 活动。需 patch/apply/meson64-6.18 的 motorcomm LED 支持。 */
-		motorcomm,led1-config = <0x2670>;
-		motorcomm,led2-config = <0x2640>;
+		/* LED2_CFG(0xA00E)=0x0070 绿灯(任意速率 Link 常亮)；
+		 * LED1_CFG(0xA00D)=0x2600 黄灯(Act 闪烁)。需 patch/apply/meson64-6.18。 */
+		motorcomm,led1-config = <0x2600>;
+		motorcomm,led2-config = <0x0070>;
 	};
 };
 
@@ -303,7 +302,8 @@
 	};
 };
 
-/* U42 SHT40 —— I2C3 @ GPIOA_14(SDA)/GPIOA_15(SCL) */
+/* U41 SHT40 实贴国产替代料，地址 0x44（网表料号描述 0x46 不适用）；
+ * I2C3 @ GPIOA_14(SDA)/GPIOA_15(SCL) */
 &i2c3 {
 	status = "okay";
 	pinctrl-0 = <&i2c3_sda_a_pins>, <&i2c3_sck_a_pins>;
@@ -399,7 +399,7 @@
 	};
 };
 
-/* CEC：底板经 Q6/Q7(MS3134) 电平转换 → CN1-51/49 */
+/* CEC：底板经 Q1/Q2/Q3(MS3134) 电平转换 → CN1-53(CEC)/51(SCL)/49(SDA) */
 &cec_AO {
 	pinctrl-0 = <&cec_ao_a_h_pins>;
 	pinctrl-names = "default";
@@ -436,14 +436,15 @@
 	pinctrl-names = "default";
 	uart-has-rtscts;
 
-	/* BT_REG_ON 由 GPIOA_13 驱动；缺 shutdown-gpios 时该脚被下拉，
-	 * BT 永远在复位（BCM: Reset failed -110）。hci_bcm.c 需 ACTIVE_HIGH。 */
+	/* BT_REG_ON = CN3.41 ↔ CN5.38(AP6256)，旧网名 UART_AO_B_TX → GPIOAO_8。
+	 * 旧 GPIOA_13(CN2.58) 在新底板改为 PCIE_3V3 电源使能，不再接 BT。
+	 * hci_bcm.c 的 shutdown 需 ACTIVE_HIGH。 */
 	bluetooth {
 		compatible = "brcm,bcm43438-bt";
 		max-speed = <2000000>;
 		clocks = <&wifi32k>;
 		clock-names = "lpo";
-		shutdown-gpios = <&gpio GPIOA_13 GPIO_ACTIVE_HIGH>;
+		shutdown-gpios = <&gpio_ao GPIOAO_8 GPIO_ACTIVE_HIGH>;
 	};
 };
 
