@@ -116,6 +116,21 @@
 		regulator-always-on;
 	};
 
+	/* PCIE_3V3: GPIOA_13 高 → Q10(NPN) 拉低 Q9(P-MOS) 栅极 → 3.3V 送 M.2；
+	 * 开机默认被 R94(10k 下拉) 拉低关断，防止 M.2 设备误上电。 */
+	pcie_3v3: regulator-pcie-3v3 {
+		compatible = "regulator-fixed";
+		regulator-name = "PCIE_3V3";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio GPIOA_13 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <10000>;
+		regulator-always-on;
+		vin-supply = <&vcc_3v3>;
+		status = "okay";
+	};
+
 	/* LED3(蓝灯) 由 Q6(NMOS) 低边开关，高电平点亮 → GPIO_ACTIVE_HIGH。
 	 * 属性名必须是 linux,default-trigger / default-state（旧名内核不读）。 */
 	leds {
