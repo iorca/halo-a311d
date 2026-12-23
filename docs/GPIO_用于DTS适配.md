@@ -1,5 +1,8 @@
 # MAIN_V1.0 — A311D GPIO ↔ 外设对应（DTS 适配用）
 
+> ⚠ **历史文档（MAIN_V1.0，415 元件）**：当前板本为 **MAIN_V1.2（354 元件）**，
+> 以 `dt/*.dts`、`README.md` 与 `scripts/check-gpio-coverage.py` 中的网表清单为准。
+> 下表仅作 V1.0 变更对照，不得直接照抄到现行 DTS。
 > SoC：Amlogic A311D
 > 数据来源：MAIN_V1.0 全工程网表实测（415 元件，`netlist-dump/nl_parsed_full.json`）
 > 用途：写/改 device tree 时查 GPIO 归属与外设连接
@@ -66,9 +69,9 @@
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
 |------------|----------|----------|------|
 | GPIOAO_6  | `&gpio_ao GPIOAO_6`  | CN3-45 | 引出 |
-| GPIOAO_10 | `&gpio_ao GPIOAO_10` | 网络名 `SYS_LED_B`(CN3-37) → R102(0Ω) → R103(100Ω) → Q8 → LED4 | 运行灯，`ACTIVE_HIGH` |
-| GPIOAO_5  | `&gpio_ao GPIOAO_5`  | 网络名 `IR_IN`(CN3-75) → R109(100Ω) → U32 IR 接收 | `ACTIVE_LOW` |
-| GPIOAO_11 | `&gpio_ao GPIOAO_11` | 网络名 `FAN_PWM`(CN3-79) → R132(100Ω) → Q13(2N7002) → R131(22Ω) → FPC1 | 风扇 PWM，`&pwm_AO_ab` 0(A) |
+| GPIOAO_10 | `&gpio_ao GPIOAO_10` | `SYS_LED_B`(CN3-37) → R29(0Ω)/R30(100Ω) → Q6(NMOS) → LED3(蓝灯) | 运行灯，`ACTIVE_HIGH` |
+| GPIOAO_5  | `&gpio_ao GPIOAO_5`  | `IR_IN`(CN3-75) → R114(100Ω) → U39 IR 接收 | `ACTIVE_LOW` |
+| GPIOAO_11 | `&gpio_ao GPIOAO_11` | `FAN_PWM`(CN3-79) → R127(100Ω) → Q11(2N7002) → R125/R126 → CN7 | 风扇 PWM，`&pwm_AO_ab` 0(A) |
 
 > AO 域 GPIO 在系统休眠时仍保持，适合做唤醒/电源相关管教；若这些脚用于 PMIC/电源使能，优先放 ao 域节点。
 

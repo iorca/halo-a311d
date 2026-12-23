@@ -1,5 +1,8 @@
 # MAIN_V1.0 — DTS 适配要求（按外设分类）
 
+> ⚠ **历史文档（MAIN_V1.0，415 元件）**：当前板本为 **MAIN_V1.2（354 元件）**，
+> 以 `dt/*.dts`、`README.md` 与 `scripts/check-gpio-coverage.py` 中的网表清单为准。
+> 下表仅作 V1.0 变更对照，不得直接照抄到现行 DTS。
 > SoC：Amlogic A311D（DTS 中为 `&{/soc/meson/g12b/g12b}` 系列节点）
 > 底板：MAIN_V1.0，接插件 CN1/CN2/CN3 = `AXK5F80337YG`（80P BTB）
 > 数据来源：**全工程**网表实测（`netlist-dump/nl_parsed_full.json`，415 元件 / 335 网络，11 页全导出）
@@ -41,9 +44,9 @@
 | GPIOH_5 | `&gpio GPIOH_5` | CN2-12 | ⚠ V1.0 FPC2 座无此脚，仅引出 |
 | GPIOH_6 | `&gpio GPIOH_6` | CN2-14, FPC2.8 | **SPI_B_SS0 (CS)**（厂商 w400 DTS 同） |
 | GPIOH_7 | `&gpio GPIOH_7` | CN2-16, FPC2.6 | **SPI_B_SCLK** |
-| **GPIOH_8** | `&gpio GPIOH_8` | CN2-18, **Q14基极(R135 1kΩ)** | **LCD_BL_EN 背光开关**，`GPIO_ACTIVE_LOW`(PNP高边)，见 §7.1 |
-| **GPIOAO_5** | `&gpio_ao GPIOAO_5` | CN3-75(`IR_IN`), R109(100Ω), **U32(IRM-V838M3)** | **红外接收头**，见 §6 |
-| **GPIOAO_10** | `&gpio_ao GPIOAO_10` | CN3-37(`SYS_LED_B`), R102(0Ω), R103(100Ω), **Q8 BASE** | **运行指示灯 LED4**，`GPIO_ACTIVE_HIGH`，见 §3.1 |
+| **GPIOH_8** | `&gpio GPIOH_8` | CN2-18 → R130 → Q12(PNP) | **屏背光 EN**，`GPIO_ACTIVE_LOW` |
+| **GPIOAO_5** | `&gpio_ao GPIOAO_5` | CN3-75(`IR_IN`), R114(100Ω), **U39(IRM-V838M3)** | **红外接收头**，`ACTIVE_LOW` |
+| **GPIOAO_10** | `&gpio_ao GPIOAO_10` | CN3-37(`SYS_LED_B`), R29(0Ω)/R30(100Ω)/R28(4.7kΩ), **Q6(NMOS)** | **运行灯 LED3(蓝灯)**，`GPIO_ACTIVE_HIGH` |
 | **GPIOAO_6** | `&gpio_ao GPIOAO_6` | CN3-45 | AO 域，适合做唤醒 |
 | **GPIOAO_11** | `&gpio_ao GPIOAO_11` | CN3-79(`FAN_PWM`), R127(100Ω), **Q11(2N7002)**, R125(100k)/R126(22Ω)→CN7 | **散热风扇 PWM** |
 | **GPIOX_6** | `&gpio GPIOX_6` | CN3-40 ↔ **CN5-23** | **WL_REG_ON**（WiFi 复位/使能） |
@@ -320,8 +323,8 @@ RGMII 规范要求 **2ns** 的 TX 时钟偏移，可在 MAC 侧或 PHY 侧提供
 | `rgmii-txid` | 仅 MAC 侧加 TX 延迟 | ❌ |
 | `rgmii-rxid` | 仅 MAC 侧加 RX 延迟 | ❌ 与 motorcomm 驱动互斥 |
 
-- **本板用 `rgmii` + `amlogic,tx-delay-ns = <2>`，且不写 `rx-internal-delay-ps`**
-  （2026-11-09 真机实测，1Gbps 跑通、crc_error=0、DHCP 拿到地址、外网通）。
+- **V1.2 现状：`phy-mode = "rgmii-id"`，不写 `amlogic,tx-delay-ns` / `rx-internal-delay-ps`**
+  （U19 内部 LDO 1.8V ETH_VDDIO；R72/R78 上拉开启 PHY 双向延时，R76/R68 不贴）。
 - ⚠ `rgmii-rxid` 时 motorcomm 给 PHY 加 RX delay，但 `dwmac-meson8b.c` 的
   `meson8b_init_rgmii_delays()` 在同一 switch 的另一分支把 MAC 侧 `cfg_rxclk_dly`
   清零 → **两个驱动互斥，软件无法同时给两侧加 delay**。
@@ -666,7 +669,7 @@ V0.3 的「EN 由 GPIOAO_11 控制 → 改上拉」讨论成为历史：V1.0 直
 12. ❌ **U45 已从 DTS 移除**（U35@`TOUCH_I2C`/GPIOA_14-15、A_3V3 保留启用）。U45 虽 `bom=yes`，但网表显示 `I2C_AO_S0_SDA/SCL` 各仅 1 个连接点（信号线悬空、无上拉），驱动永远探测不到 → §7.3。**V1.0 网表 U45 器件本身也已删除**
 9. ✅ **IR 接收头 = U32(IRM-V838M3-C/TR1) → R109(100Ω) → `IR_IN`(CN3-75) → 核心板 `GPIOAO_5`**（复用名 `IR_REMOTE_IN`/`PWMAO_D`）。
 10. ✅ **SPI_B 走 GPIOH 组**：MOSI=GPIOH_4、CS=GPIOH_6、SCLK=GPIOH_7（V1.0 无 MISO）；**GPIOA_3/4 不参与 SPI_B**（当普通 GPIO 用）。
-11. ✅ **触控 I2C = `TOUCH_I2C_SDA/SCL` → CN2-62/64 → `GPIOA_14`(`WORLD_SYNC`/`I2C_EE_M3_SDA`) / `GPIOA_15`(`IR_REMOTE_IN`/`I2C_EE_M3_SCL`)**，线上挂 **U35 SHT40（0x44）**（V1.0 唯一一颗；V0.3 的 FPC3 触控座已移除）。
+11. ✅ **触控 I2C = `TOUCH_I2C_SDA/SCL` → CN2-62/64 → `GPIOA_14`(`WORLD_SYNC`/`I2C_EE_M3_SDA`) / `GPIOA_15`(`IR_REMOTE_IN`/`I2C_EE_M3_SCL`)**，线上挂 **U41 SHT40（实贴国产替代料 0x44；网表料号描述 0x46 不适用）**。
 12. ⚠ ~~第二颗 SHT40 二选一~~ → **V1.0 已连器件删除**：U45 在 V0.3 网表上 I2C 线就单端悬空（`I2C_AO_S0_SDA/SCL` 各仅 1 个连接点），V1.0 网表已无 U45 → §7.3
 13. ✅ **A311D 只有 1 个 SDIO 控制器**（`&sd_emmc_a`），另两个是 `sd_emmc_b`(SD卡)/`sd_emmc_c`(eMMC)。AP6256 固定占 `&sd_emmc_a`，无第二个 SDIO 可选。
 14. ✅ **SL6341D(U31) 是 USB3.0 Hub，不需要 A311D 控制**（独立器件，无 SoC GPIO 依赖）。

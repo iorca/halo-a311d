@@ -458,6 +458,16 @@ jobs:
           done
           exit $fail
 
+      - name: Verify netlist GPIO coverage
+        # check-gpio-hogs.py 只能检查已存在的 hog 是否合法，发现不了
+        # 「网表有电路、DTS 根本没配」的缺失（GPIOA_13/PCIE_3V3 曾这样漏配）。
+        # 这道检查逐项核对 MAIN_V1.2 网表声明的 SoC GPIO 是否都在 DTS 中落实，
+        # 并反向核对 DTS 中每个 <&gpio ...> 引用是否已登记在清单中。
+        run: |
+          python3 "$GITHUB_WORKSPACE/scripts/check-gpio-coverage.py" \
+            "$GITHUB_WORKSPACE/dt/meson-halo-a311d.dts" \
+            "$GITHUB_WORKSPACE/dt/meson-halo-a311d-pcie.dts"
+
       - name: Validate DTBs against the kernel device-tree schemas
         # ⚠ 对应报告第 5 节建议的最后一条护栏（dtbs_check）。
         #

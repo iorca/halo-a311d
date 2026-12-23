@@ -1,5 +1,8 @@
 # MAIN_V1.0 — A311D GPIO 与外设对应关系表
 
+> ⚠ **历史文档（MAIN_V1.0，415 元件）**：当前板本为 **MAIN_V1.2（354 元件）**，
+> 以 `dt/*.dts`、`README.md` 与 `scripts/check-gpio-coverage.py` 中的网表清单为准。
+> 下表仅作 V1.0 变更对照，不得直接照抄到现行 DTS。
 > 数据来源：MAIN_V1.0 全工程网表实测（415 元件 / 335 网络 / 11 页，
 > `netlist-dump/nl_parsed_full.json`）。连接器引脚记法 `CN2-62` = CN2 连接器第 62 脚。
 > SoC：Amlogic A311D（核心板经 BTB 连接器接入，本表「CN 侧」即 BTB 引脚）。

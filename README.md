@@ -109,7 +109,7 @@ git push origin v2026.10.21-mainline
      > 的输出」犯了三次。把它写进命令 = 把意图写下来，让机器替你核对。
    - `pre-push`：推送前用 `scripts/check-branch-sync.py` 比对**推送之后**的
      两条线，不同步就拒绝推送（推 tag 放行）。
-2. **CI 第 10 道检查**（`scripts/check-branch-sync.py`）
+2. **CI 第 1 道检查**（`scripts/check-branch-sync.py`）
    直接比对两个远端分支的树，任何漏同步立刻报红。
    `dtb-check.yml` 在**两条分支**上都会触发（`push.branches` 含两者）。
 3. **本地一条命令同步**（`scripts/sync-to-both-lines.sh`）
@@ -599,7 +599,7 @@ vendor prefix，`vendor-prefixes.yaml:1055`）。PHY 节点**故意不写 `compa
 
 ### dtb-check（`ubuntu-24.04`）
 
-共 **10 道检查**（`dtb-check.yml`），每道都做过双向验证 ——
+共 **11 道检查**（`dtb-check.yml`），每道都做过双向验证 ——
 在正确代码上通过 + 在**真实坏产物**上报红：
 
 | # | 检查 | 脚本 | 拦什么 |
@@ -613,7 +613,8 @@ vendor prefix，`vendor-prefixes.yaml:1055`）。PHY 节点**故意不写 `compa
 | 7 | 每个 gpio-hog 都是内核认可的形式 | `check-gpio-hogs.py` | 内核完全不认的 hog 写法 |
 | 8 | DTB 符合内核 device-tree schema | `check-dtschema.py` | 属性名写错 / 必填属性缺失 |
 | 9 | armbian 的 CPU OPP patch 仍被禁用 | `check-opp-patch-disable.py` | 禁用机制静默失效 → 产物 OPP 表被污染 |
-| 10 | 上传 DTB 产物 | — | 便于下载后做二进制级复核 |
+| 10 | 网表声明的 GPIO 均已配置 | `check-gpio-coverage.py` | 网表有电路但 DTS 漏配（如 GPIOA_13/PCIE_3V3）；DTS 出现未登记 GPIO |
+| 11 | 上传 DTB 产物 | — | 便于下载后做二进制级复核 |
 
 **护栏的设计原则**：期望值一律取自**上游**，不采信被测板级 DTS 自己的声明
 （否则「板级把 CPU 指到错误的表」这类错误永远发现不了 —— 自洽但都是错的）。
