@@ -1,5 +1,8 @@
 # MAIN_V1.0 变更说明（相对 V0.3）
 
+> ⚠ **历史文档（MAIN_V1.0，415 元件）**：当前板本为 **MAIN_V1.2（354 元件）**，
+> 以 `dt/*.dts`、`README.md` 与 `scripts/check-gpio-coverage.py` 中的网表清单为准。
+> 下表仅作 V1.0 变更对照，不得直接照抄到现行 DTS。
 > 依据：立创 EDA Pro `RP_A311D` 工程 MAIN_V1.0 原理图网表实测（415 元件 / 335 网络 /
 > 11 页），与仓库 `netlist-dump/nl_parsed_v0.3_495c.json`（V0.3，495 元件 / 391 网络 /
 > 13 页）逐组件比对。导出方法见 `netlist-dump/netlist_v1.0_raw.json`。

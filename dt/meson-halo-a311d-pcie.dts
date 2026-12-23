@@ -267,8 +267,6 @@
 	};
 };
 
-/* FUSB340 SEL(GPIOA_2) 决定 usb3_pcie_phy 归属，编译期定死，U-Boot 按 strap 选 dtb */
-
 /* SPI_B 控制器 = SPI1，GPIOH_4~7 */
 /* SS0 是独立 pinctrl 组，需单独列出 */
 &spicc1 {
