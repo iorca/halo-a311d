@@ -898,7 +898,8 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 | [docs/DTS适配要求.md](docs/DTS适配要求.md) | DTS 适配要求与检查项 |
 | [docs/GPIO_外设对应表.md](docs/GPIO_外设对应表.md) | GPIO 与外设对应关系 |
 | [docs/GPIO_用于DTS适配.md](docs/GPIO_用于DTS适配.md) | DTS 用到的 GPIO 汇总 |
-| [docs/MAIN_V0.3_核验报告.md](docs/MAIN_V0.3_核验报告.md) | 板级核验结果 |
+| [docs/MAIN_V0.3_核验报告.md](docs/MAIN_V0.3_核验报告.md) | 板级核验结果（V0.3 历史记录）|
+| [docs/MAIN_V1.0_变更说明.md](docs/MAIN_V1.0_变更说明.md) | V0.3→V1.0 硬件变化与引脚核验结论（网表实测）|
 | [docs/与厂家DTS比对清单.md](docs/与厂家DTS比对清单.md) | 与厂商 DTS 的差异清单 |
 | [docs/厂商DTS差异清单.md](docs/厂商DTS差异清单.md) | 差异明细 |
 | `docs/vendor_dts/` | 厂商 DTS 原文（`pro-a311d.dts` 等）|
