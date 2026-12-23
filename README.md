@@ -416,8 +416,8 @@ dtc -I dts -O dtb -o /tmp/out.dtb /tmp/out.dts
 
 | 功能 | 引脚 | 极性 / 备注 |
 |---|---|---|
-| 运行灯 LED4 | GPIOAO_10 | `ACTIVE_HIGH`（Q8 NPN 低边 + R110 100Ω）|
-| 红外接收 | GPIOAO_5 | `ACTIVE_LOW`（U38 IRM-V838M3）|
+| 运行灯 LED3（蓝灯） | GPIOAO_10 | `ACTIVE_HIGH`（Q6 NMOS 低边 + R29=0Ω/R30=100Ω/R28=4.7kΩ）|
+| 红外接收 | GPIOAO_5 | `ACTIVE_LOW`（U39 IRM-V838M3）|
 | SPI 屏 MOSI/MISO | GPIOH_4 / GPIOH_5 | 硬件 SPI1 |
 | SPI 屏 CS (SS0) | **GPIOH_6** | `ACTIVE_LOW` |
 | SPI 屏 SCLK | **GPIOH_7** | ⚠ 与 CS 别弄反 |
@@ -425,13 +425,13 @@ dtc -I dts -O dtb -o /tmp/out.dtb /tmp/out.dts
 | 屏背光 EN | GPIOH_8 | `ACTIVE_LOW`（Q12 MMBT3906 PNP 高边）|
 | FUSB340 SEL | GPIOA_2 | LOW=USB3.0 / HIGH=PCIe（R84 下拉，默认 LOW）|
 | PCIe PERST# | GPIOA_0 | `ACTIVE_LOW`（R85 4.7k 上拉 PCIE_3V3）|
-| PCIe PEWAKE | GPIOA_1 | R86 4.7k 上拉（R89=0Ω 串接）|
+| PCIe PEWAKE | GPIOA_1 | R86 4.7k 上拉 + R88=0Ω 串接（R89=0Ω 属 GPIOA_0 PERST#）|
 | PCIe CLKREQ# | GPIOC_7 | `ACTIVE_LOW`（R87 4.7k 下拉，R90=0Ω 串接）|
 | **U41 SHT40**（温湿度，装在 SoC 背面）| GPIOA_14/A15 | `&i2c3` ✅ 已启用，**地址 0x44**（实贴国产替代料；网表料号描述 0x46 为原装料，不适用）|
 | 散热风扇 PWM | GPIOAO_11 | `&pwm_AO_ab` 0(A)，见下方 PWM 分配 |
 
-⚠ **U45 (第二颗 SHT40) 硬件已删除**：新底板网表中不存在该器件，AO I2C 控制器
-保留但无挂载设备。U41 所在的 `TOUCH_I2C_SCL/SDA` 直连 CN2-64/62 → GPIOA_15/A14。
+⚠ **U45 (第二颗 SHT40) 硬件已删除**：新底板网表中不存在该器件，`&i2c_AO` 已 disabled。
+U41 所在的 `TOUCH_I2C_SCL/SDA` 直连 CN2-64/62 → GPIOA_15/A14。
 → 这颗器件收不到 ACK，驱动永远探测不到它，写节点只是误导。
 
 ⚠ 同理，**`rtc@51` (hym8563) 也已移除**：本板 495 个元件里没有任何 RTC 芯片，
