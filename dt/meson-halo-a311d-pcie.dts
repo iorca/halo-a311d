@@ -332,12 +332,9 @@
 	};
 };
 
-/* AO 域 I2C 控制器保留但不挂设备：U45 的 SDA/SCL 在网表上悬空，
- * 板上也没有 RTC 芯片。 */
+/* MAIN_V1.2 无 AO I2C 设备，释放 GPIOAO_2/3 */
 &i2c_AO {
-	status = "okay";
-	pinctrl-0 = <&i2c_ao_sck_pins>, <&i2c_ao_sda_pins>;
-	pinctrl-names = "default";
+	status = "disabled";
 };
 
 &sd_emmc_a {
@@ -479,7 +476,7 @@
 };
 
 &clkc_audio {
-	status = "okay";
+	status = "disabled";
 };
 
 &pwm_ef {
@@ -490,8 +487,7 @@
 
 /* SARADC：SW5 未贴、SARADC_CH0/CH3 悬空 → 不用 adc-keys */
 &saradc {
-	status = "okay";
-	vref-supply = <&vddao_1v8>;
+	status = "disabled";
 };
 
 /* SPI NOR：与 eMMC 数据线冲突 → 保持 disabled（VIM3 原样） */

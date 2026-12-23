@@ -45,10 +45,10 @@
 | **GPIOAO_5** | `&gpio_ao GPIOAO_5` | CN3-75(`IR_IN`), R109(100Ω), **U32(IRM-V838M3)** | **红外接收头**，见 §6 |
 | **GPIOAO_10** | `&gpio_ao GPIOAO_10` | CN3-37(`SYS_LED_B`), R102(0Ω), R103(100Ω), **Q8 BASE** | **运行指示灯 LED4**，`GPIO_ACTIVE_HIGH`，见 §3.1 |
 | **GPIOAO_6** | `&gpio_ao GPIOAO_6` | CN3-45 | AO 域，适合做唤醒 |
-| **GPIOAO_11** | `&gpio_ao GPIOAO_11` | CN3-79(`FAN_PWM`), R132(100Ω), **Q13(2N7002)**, R131(22Ω)→FPC1 | **散热风扇 PWM**（V0.3 时释放，V1.0 复用为风扇） |
-| **GPIOX_6** | `&gpio GPIOX_6` | CN3-40, **U34(AP6256)-12** | WiFi 控制 |
-| **GPIOX_7** | `&gpio GPIOX_7` | CN3-42, **U34(AP6256)-13** | BT 控制 |
-| **GPIOX_19** | `&gpio GPIOX_19` | CN3-38, **U34(AP6256)-6** | WiFi/BT 使能 |
+| **GPIOAO_11** | `&gpio_ao GPIOAO_11` | CN3-79(`FAN_PWM`), R127(100Ω), **Q11(2N7002)**, R125(100k)/R126(22Ω)→CN7 | **散热风扇 PWM** |
+| **GPIOX_6** | `&gpio GPIOX_6` | CN3-40 ↔ **CN5-23** | **WL_REG_ON**（WiFi 复位/使能） |
+| **GPIOX_7** | `&gpio GPIOX_7` | CN3-42 ↔ **CN5-21** | **WL_HOST_WAKE**（WLAN→HOST 输出，非 BT 控制） |
+| **GPIOX_19** | `&gpio GPIOX_19` | CN3-38 ↔ **CN5-40** | **BT_WAKE**（WLAN→HOST 输出，非电源使能） |
 
 ---
 
@@ -548,24 +548,26 @@ GPIOA_2 → CN2-36 → R75(0Ω) → PCIE_EN → U22(FUSB340).6
 - SD 卡= `&sd_emmc_c`(CN1)；CARD1 为 SD 座（经 ESD U35/U36/U37）。
 - eMMC 在**核心板**，底板只出复位键。
 
-## 10. WiFi/BT —— AP6256（U34）
+## 10. WiFi/BT —— AP6256（MAIN_V1.2：CN5 M.2 E-key 模块座）
 
-| U34 引脚 | 网络 | 说明 |
-|---------|------|------|
-| .12 | GPIOX_6 | **WiFi 使能**（A311D 控） |
-| .13 | GPIOX_7 | **BT 控制**（A311D 控） |
-| .6 | GPIOX_19 | WiFi/BT 电源/总使能 |
-| .16~.19, .14/.15 | WIFI_SD_CMD/D0~D3 | **SDIO**→ CN3-44~54 → 核心板 |
-| .34 | BT_EN | R147(4.7k)+R145(3.3k) → CN2-58（`BT_EN_3V3`） |
-| .7 | BT_WAKE_HOST | U33(1N5819) → CN2-42（`BT_WAKE_HOST_3V3`） |
-| .41~.44 | BTUART_A_* | UART→ CN3-74~80 |
-| .25~.28 | BTPCM_* | PCM→ CN3-64~70 |
-| .2 | WIFI0 | 射频 |
+> V1.0/V0.3 直贴 AP6256（U34）的引脚表已不适用：MAIN_V1.2 改为 CN5
+> （`APCI0108-P001A`）可更换模块座，CN5↔CN3 直连，无串阻/分压。
+
+| CN5 引脚 | 网络 | CN3 脚 | 说明 |
+|---------|------|--------|------|
+| .23 | GPIOX_6 | 40 | **WL_REG_ON**（A311D 控，WiFi 复位/使能） |
+| .21 | GPIOX_7 | 42 | **WL_HOST_WAKE**（WLAN→HOST 输出，非 BT 控制） |
+| .40 | GPIOX_19 | 38 | **BT_WAKE**（WLAN→HOST 输出，非电源使能） |
+| .38 | BT_REG_ON | 41 | **BT 使能** = `&gpio_ao GPIOAO_8 GPIO_ACTIVE_HIGH` |
+| .20 | BT_WAKE_HOST | 45 | = `GPIOAO_6` |
+| .9/.11/.13/.15/.17/.19 | WIFI_SD_CLK/CMD/D1/D0/D2/D3 | 50/48/54/52/44/46 | **SDIO** → 核心板 `&sdio` |
+| .22/.32/.34/.36 | BTUART_A_RX/TX/CTS_N/RTS_N | 76/78/74/80 | BT UART → `&uart_A` |
+| .50 | WIFI_32K | 62 | 32.768k LPO → `GPIOX_16` |
 
 **DTS 要求**：
-- SDIO 走 `&sdio`（核心板），底板仅把信号经 CN3 引出，AP6256 本身不需独立 DT 节点（在核心板 DT 声明 `brcmfmac/ap6256`）；
-- 电源使能 GPIO（`GPIOX_6/7/19`）配 `&gpio` 的 gpio-leds 或 regulator enable；
-- `BT_EN` / `BT_WAKE_HOST` 为 **3.3V 逻辑**（经二极管到 CN2），若挂 AO 域可做唤醒源。
+- SDIO 走 `&sdio`（核心板），底板仅把信号经 CN3 引出，AP6256 本身不需独立 DT 节点；
+- `GPIOX_6` 作 `sdio_pwrseq` 复位，`max-frequency = <25000000>` + `post-power-on-delay-ms = <100>`；
+- `BT_REG_ON` 由 `GPIOAO_8` 驱动，`shutdown-gpios = <&gpio_ao GPIOAO_8 GPIO_ACTIVE_HIGH>`。
 
 ---
 
