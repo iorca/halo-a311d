@@ -26,8 +26,9 @@ Amlogic A311D —— **Halo 底板** + **荣品 PRO-A311D 核心板**，mainline
 （`root@halo-a311d`，根在 `/dev/mmcblk0p1`）。厂商 Android 已移除、DDR 正常。
 **以太网 1Gbps 已跑通**（`end0`、`Link is Up - 1Gbps/Full`、`crc_error=0`、
 DHCP 拿到 `192.168.5.120`、ping 8.8.8.8 通）。
-剩余待验：**新底板 1.8V RGMII 链路与 PHY LED**（需新底板实测，内核带
-`patch/apply/meson64-6.18/`）、冷切换 `gpio read 66` 的真机确认。
+⚠ 上述 1Gbps 以太网为 **V0.3 旧底板**（3.3V 域、`rgmii`+2ns）实测结论；
+**MAIN_V1.2 新底板（1.8V 域、`rgmii-id`）尚未上板**，待验 6 项见文末「已知限制」。
+冷切换 `gpio read 66` 已真机实测闭环（`althea: SEL(gpio 66 = GPIOA_2) = 0` → USB3.0 dtb）。
 
 ### Release 发布：只认「可刷写镜像」
 
@@ -761,7 +762,7 @@ TF 卡镜像根本没被读，跟镜像好坏、烧录对错都无关。
 | **TF 卡仍起不来** | 菜鸟 U-Boot 只枚举 `mmc@ffe03000: 0, mmc@ffe07000: 1`，**缺 `ffe05000` = `&sd_emmc_b` = CARD1 卡座**（菜鸟板子无 SD 卡槽，其 dtb 里该节点 disabled）；`MMC Device 2 not found` 是证据 |
 | `Card did not respond to voltage select! : -110` | **U-Boot 阶段**戳 SDIO 控制器报的，不是 BootROM 报的，别当「BootROM 读不了 SD」 |
 | 以太网 `PHY auto negotiation TIMEOUT` | 菜鸟 dtb 的 RTL8211F 对不上本板 YT8531H-CA；本板 dts 已配对 |
-| 本板 U-Boot 的 SD 检测**无需修改** | U-Boot 内嵌 dtb 是 VIM3 的（`BOOTCONFIG=khadas-vim3_defconfig`）：`&sd_emmc_b` okay、pinctrl 与本板 `dt/meson-halo-a311d.dts:753` 同组；`cd-gpios = <&gpio GPIOC_6 GPIO_ACTIVE_LOW>` 与本板 `CARD_EN_DET → CN2.49 → GPIOC_6`、4.7k 上拉、插卡短地（低有效）逐项一致 |
+| 本板 U-Boot 的 SD 检测**无需修改** | U-Boot 内嵌 dtb 是 VIM3 的（`BOOTCONFIG=khadas-vim3_defconfig`）：`&sd_emmc_b` okay、pinctrl 与本板 `&sd_emmc_b` 同组；`cd-gpios = <&gpio GPIOC_6 GPIO_ACTIVE_LOW>` 与本板 `CARD_EN_DET → CN2.49 → GPIOC_6`、4.7k 上拉、插卡短地（低有效）逐项一致 |
 | ✅ **Armbian 从 TF 卡启动成功**（12:25） | `root@halo-a311d:~#`；`df -h` 显示 `/dev/mmcblk0p1` 30G 挂在 `/`；`fdisk -l` 里 `/dev/mmcblk1`（eMMC 28.83 GiB，带 boot0/boot1 各 4 MiB）**已无分区表**。⚠ Linux 编号与 U-Boot 相反：**`mmcblk0` = TF 卡、`mmcblk1` = eMMC** |
 
 ### ✅ 主方案（2026-11-09 真机跑通）：清 eMMC 三处 FIP，让 TF 卡接管
@@ -892,11 +893,11 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 
 | 项 | 说明 |
 |---|---|
-| **已从 TF 卡启动 Armbian，剩余功能待验** | 2026-11-09 12:25 清除 eMMC 三处 FIP 后跑通（`root@halo-a311d`，根在 TF 卡）。**新底板尚未验证**：1.8V RGMII 链路、PHY LED、冷切换 `gpio read 66`、PCIe/USB3.0 两种 dtb 变体切换、风扇。见「刷写与启动顺序」|
+| **MAIN_V1.2 新底板待真机实测（6 项）** | ① 风扇 PWM 极性（Q11 反相）② BT `hci0`（GPIOAO_8）③ 1.8V RGMII 1G 链路 + PHY LED 灯色（`0x2600`/`0x0070`）④ SHT40 0x44 枚举（U41 国产替代料）⑤ WiFi SDIO 25MHz/提速（等长+包地+M.2）⑥ `pcie_3v3` 上电时序 + NVMe 一次枚举。已闭环勿再列：冷切换 `gpio read 66`、SD 卡 CD `GPIOC_6`、旧板 1G/BT/WiFi/SHT40。见「刷写与启动顺序」|
 | `gpio read` 编号 | 真机正确值为 **66**（旧值 51 已作废）；`armbianEnv.txt` 可用 `althea_sel_num` 覆盖，不需重编 |
 | 音频 | **完全不使用音频功能**。DTS 里 TDM/PDM/声卡相关节点（`&tdmif_a`、`&tdmin_a`、`&tdmout_a`、`&toddr_a~c` 等）全部不使能 |
 | **散热风扇转向待实测** | 新底板已实装：`FAN_PWM`(GPIOAO_11) → R127(100Ω) → Q11(2N7002 NMOS) → R125(100k 上拉) → R126(22Ω) → `PWM_OUT` → **CN7**(HC-1.25-3PWT)。Q11 低边反相，若实测占空比越大转速越低，把 `pwms = <&pwm_AO_ab 0 1250 0>` 末位改 `PWM_POLARITY_INVERTED`(1) |
-| **风扇温度联动未做** | SHT40（U41，实贴国产替代料、地址 0x44，装在 SoC 背面）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。待layout 定稿、拿到实物后做 |
+| **风扇温度联动未做** | SHT40（U41，实贴国产替代料、地址 0x44，装在 SoC 背面）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。待新底板实测温度后做 |
 | 降频保护用默认值 | `cpu-thermal` 的 85/95/110°C 三档 + cooling-map 65%/72% 都是上游默认值，未按本板散热能力调整 |
 | `clock-latency-ns` 缺失 | 上游 18 个 OPP 档里只有两个 1.0 GHz 各带 `= <50000>`，其余 16 档缺省 → 内核按全表最大值 50 µs 算。补齐需要**实测**电压切换时间 |
 | U45 SHT40 | **硬件已删除**。网表上其 I2C 线单端悬空（无 SoC 端、无上拉），本就读不到，DTS 里也已移除 |
@@ -904,6 +905,9 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 ---
 
 ## 文档
+
+> `docs/` 下多数为 **MAIN_V1.0 及更早的历史文档**（已在各文件顶部标注）；
+> **MAIN_V1.2 现行配置以本 README、`dt/*.dts` 与 `scripts/check-gpio-coverage.py`（网表 GPIO 清单）为准**。
 
 | 文件 | 内容 |
 |---|---|
