@@ -1,15 +1,12 @@
 # 本板 FIP blob（gxlimg 全主线方案用）
 
-> **2026-11-12 当前状态（DDR 1584MHz 试稳，未收尾）**
-> - `gxlimg` 分支：`vim3-fip-0.17.3.bin` —— Khadas VIM3 官方 FIP 剥掉 512B SD 头后的
->   裸 gxlimg V3 FIP，DDR 训练点 **1584 MHz**，用于验证本板江波龙颗粒能否跑更高频率。
->   真机训练成功并 boot 到 login，但 `memtester` 未跑完，**稳定性未完整验证**。
-> - `fip-vendor-mainline-uboot.bin.bak` —— 荣品原厂 blob（DDR 1392 MHz），
->   改名 `.bak` 是为了移出 deploy 脚本的 `find -name '*.bin'` 匹配，随时可恢复。
-> - `main` 分支**不应有任何 `fip-blob/*.bin`**（main 用 LibreELEC 方案）；
+> **2026-12-24 当前状态**
+> - `gxlimg` 分支：`fip-vendor-mainline-uboot.bin`（1,522,032 B）—— 荣品原厂完整 FIP，
+>   2026-12-24 已从 `.bak` 恢复（11-11 DDR 验证期间临时换入的 `vim3-fip-0.17.3.bin` 已删除；
+>   该临时 FIP 会让 gxlimg 重打包报 `BL2 is too small`）。
+> - `main` 分支**不含任何 `fip-blob/*.bin`**（main 用 LibreELEC `amlogic-boot-fip/khadas-vim3` 方案）；
 >   `check-branch-sync.py` 的 `B_ONLY_PREFIXES` 会把 main 侧的厂商 blob 判红。
-> - ⚠ 当前 0.61V VDDQ = LPDDR4X 模式；恢复荣品 FIP 必须把 VDDQ 调回 **1.1V**。
-> - 详见 `docs/外设验证TODO清单.md` 第 10 节。
+> - 11-11~11-12 的 DDR 频率试验记录见 `docs/外设验证TODO清单.md` 第 10 节（历史资料）。
 
 ## ✅ 当前已有：`fip-vendor-mainline-uboot.bin`（1,522,032 B）
 
