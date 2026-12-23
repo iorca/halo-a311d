@@ -657,6 +657,9 @@ dtb-check 根本没碰过它 → 2026-10-21 的 Release 产物实测 9/13 档，
 
 ### kernel-build（`ubuntu-24.04-arm`）
 
+> `schedule`（每周一 06:00 UTC）只对默认分支 `main` 生效；
+> `gxlimg-full-mainline-uboot` 需手动 `workflow_dispatch` 定期重建。
+
 ```
 1. Install deps          只装 armbian 主机侧工具，交叉编译器交给 armbian toolchain
 2. Cache armbian sources cache/sources
