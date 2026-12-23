@@ -71,6 +71,8 @@ REQUIRED = [
      [r"pwms\s*=\s*<&pwm_AO_ab\s+0\s+1250\s+0>"]),
     ("PHY 中断 RGMII_INT", "GPIOZ_14", "both",
      [r"IRQID_GPIOZ_14"]),
+    ("SD 卡检测 CARD_EN_DET", "GPIOC_6", "both",
+     [r"cd-gpios\s*=\s*<&gpio\s+GPIOC_6\s+GPIO_ACTIVE_LOW>"]),
     ("eMMC 复位", "BOOT_12", "both",
      [r"reset-gpios\s*=\s*<&gpio\s+BOOT_12\s+GPIO_ACTIVE_LOW>"]),
     ("CPU A73 调压 PWM", "GPIOE_2", "both",
@@ -94,7 +96,6 @@ INTENTIONAL_UNUSED = {
     "GPIOX_7":   "WL_HOST_WAKE：CN5.21 WLAN→HOST 输出，未启用唤醒",
     "GPIOX_19":  "BT_WAKE：CN5.40 WLAN→HOST 输出，未启用唤醒",
     "GPIOAO_6":  "BT_WAKE_HOST：CN3.45↔CN5.20，未启用唤醒",
-    "CARD_EN_DET": "SD 卡 CD：TF 卡常驻，未配 cd-gpios",
     "VDDCPU_B_EN": "CN3.73 单点悬空",
 }
 
