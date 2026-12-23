@@ -1,10 +1,5 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
-/*
- * Althea A311D (MAIN_V1.2) — PCIe 变体
- * 派生自 Khadas VIM3，骨架为 mainline 6.18。
- * 另一变体：meson-halo-a311d.dts（&usb okay / &pcie disabled）。
- * 两者只差 FUSB340 对 usb3_pcie_phy 的归属，见 docs/冷切换使用说明.md。
- */
+/* Althea A311D (MAIN_V1.2) — PCIe；另一变体 meson-halo-a311d.dts */
 
 /dts-v1/;
 
@@ -116,8 +111,7 @@
 		regulator-always-on;
 	};
 
-	/* PCIE_3V3: GPIOA_13 高 → Q10(NPN) 拉低 Q9(P-MOS) 栅极 → 3.3V 送 M.2；
-	 * 开机默认被 R94(10k 下拉) 拉低关断，防止 M.2 设备误上电。 */
+	/* GPIOA_13 高有效 → Q10(NPN)→Q9(P-MOS)→PCIE_3V3；R94 下拉默认关断 */
 	pcie_3v3: regulator-pcie-3v3 {
 		compatible = "regulator-fixed";
 		regulator-name = "PCIE_3V3";
@@ -132,8 +126,7 @@
 		status = "okay";
 	};
 
-	/* LED3(蓝灯) 由 Q6(NMOS) 低边开关，高电平点亮 → GPIO_ACTIVE_HIGH。
-	 * 属性名必须是 linux,default-trigger / default-state（旧名内核不读）。 */
+	/* LED3 高电平点亮；属性名必须是 linux,default-trigger / default-state */
 	leds {
 		compatible = "gpio-leds";
 
@@ -174,8 +167,7 @@
 		pwms = <&pwm_ef 0 30518 0>; /* PWM_E at 32.768KHz */
 	};
 
-	/* 风扇 PWM：pwm_AO_cd 的 D 通道已被 vddcpu_b 占用，改用 pwm_AO_ab(A)/GPIOAO_11。
-	 * 新底板 FAN_PWM → R127 → Q11(NMOS) → CN7，风扇驱动已实装。 */
+	/* pwm_AO_cd(D) 已被 vddcpu_b 占用；此路用 pwm_AO_ab(A)/GPIOAO_11 → Q11 → CN7 */
 	fan_pwm: fan-pwm {
 		compatible = "pwm-fan";
 		pwms = <&pwm_AO_ab 0 1250 0>;
@@ -251,9 +243,7 @@
 	status = "okay";
 };
 
-/* YT8531H-CA @ MDIO addr 1（VIM3 是 0）。
- * R72/R78 上拉开启 PHY TX/RX 双向延时，R76/R68 下拉不贴；
- * 故 MAC 侧不再加延时：phy-mode="rgmii-id"，不写 amlogic,tx-delay-ns。 */
+/* YT8531H-CA @ MDIO 1（非 VIM3 的 @0）；1.8V ETH_VDDIO + R72/R78 上拉 → rgmii-id */
 &ethmac {
 	pinctrl-0 = <&eth_pins>, <&eth_rgmii_pins>;
 	pinctrl-names = "default";
@@ -263,7 +253,7 @@
 };
 
 &ext_mdio {
-	external_phy: ethernet-phy@1 {   /* ⚠ 非 VIM3 的 @0 */
+	external_phy: ethernet-phy@1 {
 		reg = <1>;
 		max-speed = <1000>;
 
@@ -271,16 +261,13 @@
 		interrupt-parent = <&gpio_intc>;
 		interrupts = <IRQID_GPIOZ_14 IRQ_TYPE_EDGE_FALLING>;
 
-		/* LED2_CFG(0xA00E)=0x0070 绿灯(任意速率 Link 常亮)；
-		 * LED1_CFG(0xA00D)=0x2600 黄灯(Act 闪烁)。需 patch/apply/meson64-6.18。 */
+		/* LED1_CFG(0xA00D)=0x2600 黄灯 Act；LED2_CFG(0xA00E)=0x0070 绿灯 Link */
 		motorcomm,led1-config = <0x2600>;
 		motorcomm,led2-config = <0x0070>;
 	};
 };
 
-/* FUSB340 SEL(GPIOA_2) 决定 usb3_pcie_phy 归 PCIe 还是 USB3.0。
- * PHY 归属在 DTB 编译期定死，不能运行期热切换；冷切换由 U-Boot 按 strap
- * 选 fdtfile，见 docs/冷切换使用说明.md。 */
+/* FUSB340 SEL(GPIOA_2) 决定 usb3_pcie_phy 归属，编译期定死，U-Boot 按 strap 选 dtb */
 
 /* SPI_B 控制器 = SPI1，GPIOH_4~7 */
 /* SS0 是独立 pinctrl 组，需单独列出 */
@@ -293,8 +280,7 @@
 	num-cs = <1>;
 	cs-gpios = <&gpio GPIOH_6 GPIO_ACTIVE_LOW>;	/* SPI_B_SS0 = GPIOH_6 */
 
-	/* ST7735S 共用 fbtft 的 fb_st7735r（v6.18 无单独 st7735s）。
-	 * 极性依 fbtft-core.c：RST/LED 低有效、DC 高有效；buswidth=8 必填。 */
+	/* ST7735S(fb_st7735r)：RST/LED 低有效、DC 高有效，buswidth=8 必填 */
 	display@0 {
 		compatible = "sitronix,st7735r";
 		reg = <0>;
@@ -306,9 +292,7 @@
 	};
 };
 
-/* FUSB340 SEL 电平由板上选贴的上/下拉决定，U-Boot 读它选 dtb。
- * hog 必须是 gpio-controller 的子节点，且必须显式写 input（不驱动 strap）。
- * input hog 会占用该线，userspace 无法再 export。 */
+/* input hog：只占用 SEL 线、不驱动 strap，userspace 无法再 export */
 &gpio {
 	fusb340-sel-hog {
 		gpio-hog;
@@ -318,8 +302,7 @@
 	};
 };
 
-/* U41 SHT40 实贴国产替代料，地址 0x44（网表料号描述 0x46 不适用）；
- * I2C3 @ GPIOA_14(SDA)/GPIOA_15(SCL) */
+/* U41 SHT40 实贴国产替代料 0x44（网表 0x46 不适用）；I2C3 @ GPIOA_14/15 */
 &i2c3 {
 	status = "okay";
 	pinctrl-0 = <&i2c3_sda_a_pins>, <&i2c3_sck_a_pins>;
@@ -332,7 +315,6 @@
 	};
 };
 
-/* MAIN_V1.2 无 AO I2C 设备，释放 GPIOAO_2/3 */
 &i2c_AO {
 	status = "disabled";
 };
@@ -347,8 +329,7 @@
 
 	bus-width = <4>;
 	cap-sd-highspeed;
-	/* 25MHz：50MHz 下 F1 backplane 读回全 0xff（信号完整性），真机 25MHz
-	 * F1=0x15294345、wlan0 可用。不要调回 100MHz，也不要改 1-bit。 */
+	/* 25MHz：50MHz 下 F1 backplane 读回全 0xff（信号完整性） */
 	max-frequency = <25000000>;
 
 	non-removable;
@@ -432,8 +413,7 @@
 	phy-supply = <&vcc_5v>;
 };
 
-/* glue 的 dr_mode 决定 usb2_phy1 的 U2P_R0_HOST_DEVICE：peripheral 会让
- * OTG 口进 device 模式，两条 USB 路径都不枚举。必须 host。 */
+/* dr_mode 必须 host：peripheral 会让 OTG 进 device 模式，两条 USB 路径都不枚举 */
 &usb {
 	status = "disabled";
 	dr_mode = "host";
@@ -453,9 +433,7 @@
 	pinctrl-names = "default";
 	uart-has-rtscts;
 
-	/* BT_REG_ON = CN3.41 ↔ CN5.38(AP6256)，旧网名 UART_AO_B_TX → GPIOAO_8。
-	 * 旧 GPIOA_13(CN2.58) 在新底板改为 PCIE_3V3 电源使能，不再接 BT。
-	 * hci_bcm.c 的 shutdown 需 ACTIVE_HIGH。 */
+	/* BT_REG_ON = GPIOAO_8（CN3.41↔CN5.38）；hci_bcm.c 需 ACTIVE_HIGH */
 	bluetooth {
 		compatible = "brcm,bcm43438-bt";
 		max-speed = <2000000>;
@@ -485,7 +463,6 @@
 	pinctrl-names = "default";
 };
 
-/* SARADC：SW5 未贴、SARADC_CH0/CH3 悬空 → 不用 adc-keys */
 &saradc {
 	status = "disabled";
 };
