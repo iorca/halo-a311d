@@ -33,6 +33,7 @@
 | GPIOA_3 | `&gpio GPIOA_3` | CN2-38, FPC2.3 | **普通GPIO**（非 SPI_B） |
 | GPIOA_4 | `&gpio GPIOA_4` | CN2-40, FPC2.4 | **普通GPIO**（非 SPI_B） |
 | GPIOA_6~12 | `&gpio GPIOA_x` | CN2-44/46/48/50/52/54/56 | 直连 BTB |
+| **GPIOA_13**（V1.2） | `&gpio GPIOA_13 GPIO_ACTIVE_HIGH` | CN2-58, R94(10k 下拉, 贴)/R4(10k 上拉, BOM=no), Q10(NPN)→Q9(P-MOS)→PCIE_3V3 | **PCIE_3V3 电源使能**（高有效）；`regulator-pcie-3v3` 在 PCIe 变体 okay、USB3.0 变体 disabled |
 | **GPIOA_14** | `&gpio GPIOA_14` | CN2-62, **U35(SHT40).1**, R128(4.7k 上拉) | `WORLD_SYNC`/`I2C_EE_M3_SDA`，见 §7.2 |
 | **GPIOA_15** | `&gpio GPIOA_15` | CN2-64, **U35(SHT40).2**, R129(4.7k 上拉) | `IR_REMOTE_IN`/`I2C_EE_M3_SCL`，见 §7.2 |
 | GPIOC_7 | `&gpio GPIOC_7` | CN2-28, R79(4.7k 下拉), R82(0Ω)→U23.52（M.2 连接器引脚） | 厂商 BSP 用作 PCIe CLKREQ# |

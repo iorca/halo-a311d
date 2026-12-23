@@ -35,6 +35,7 @@
 | GPIOA_10 | `&gpio GPIOA_10` | CN2-52 | 引出 |
 | GPIOA_11 | `&gpio GPIOA_11` | CN2-54 | 引出 |
 | GPIOA_12 | `&gpio GPIOA_12` | CN2-56 | 引出 |
+| **GPIOA_13**（V1.2） | `&gpio GPIOA_13 GPIO_ACTIVE_HIGH` | CN2-58, R94(10k 下拉, 贴)/R4(10k 上拉, BOM=no), Q10(NPN)→Q9(P-MOS) | **PCIE_3V3 电源使能**：PCIe 变体 `regulator-pcie-3v3` 拉高；USB3.0 变体 disabled，靠 R94 默认关断 |
 
 ### GPIOC 组（→ 核心板 BTB）
 | A311D GPIO | DTS 引用 | 底板连接 | 备注 |
