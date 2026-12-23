@@ -26,8 +26,8 @@ Amlogic A311D —— **Halo 底板** + **荣品 PRO-A311D 核心板**，mainline
 （`root@halo-a311d`，根在 `/dev/mmcblk0p1`）。厂商 Android 已移除、DDR 正常。
 **以太网 1Gbps 已跑通**（`end0`、`Link is Up - 1Gbps/Full`、`crc_error=0`、
 DHCP 拿到 `192.168.5.120`、ping 8.8.8.8 通）。
-剩余待验：**PHY LED 灯**（需重编内核带上 `patch/apply/meson64-6.18/`）、
-冷切换 `gpio read 51` 的真机值（已确认应为 66，走 `armbianEnv.txt` 后门）。
+剩余待验：**新底板 1.8V RGMII 链路与 PHY LED**（需新底板实测，内核带
+`patch/apply/meson64-6.18/`）、冷切换 `gpio read 66` 的真机确认。
 
 ### Release 发布：只认「可刷写镜像」
 
@@ -217,23 +217,22 @@ A311D 的 PCIe 与 USB3 共用同一个 combo PHY（`usb3_pcie_phy`）：
 PHY 归属**编译期定死**（`#phy-cells = <1>`），运行期只改 SEL 只能换物理通路，
 SoC 内部仍按 dtb 写死的那一侧枚举 → 失效。所以必须**冷切换：重启时选对应 dtb**。
 
-### 硬件：R74 / R76 选贴，SEL 是 strap
+### 硬件：R84 下拉，SEL 默认低电平（USB3.0）
 
 ```
-GPIOA_2 ──┬── R75(0Ω)  ──→ U22.6 (FUSB340 SEL)
-          ├── R74(4.7k) ──→ A_3V3   上拉   → 贴这个 = PCIe
-          └── R76(4.7k) ──→ GND     下拉   → 贴这个 = USB3.0（默认）
+GPIOA_2 ── R83(0Ω, 贴) ──→ PCIE_EN (U24.6 FUSB340 SEL)
+                             ├── R82(4.7k) ──→ VCC3.3V 上拉（BOM=no，不贴）
+                             └── R84(4.7k) ──→ GND 下拉（BOM=yes，贴）
 ```
 
-**必须二选一，不能都不贴**（FUSB340 规格书：*"must not float"*）；两颗都贴则被分压成
-1.65V，属未定义电平。
+上电默认 SEL = LOW → USB3.0；与旧板一致，U-Boot 读 `gpio read 66` 选 dtb。
 
 **SEL 由电阻决定，SoC 不许驱动** —— 两个 dts 变体都在 `&gpio`（periphs bank）下
-定义了 `fusb340_sel_hog` hog，状态属性显式写 `input`：
+定义了 `fusb340-sel-hog` hog，状态属性显式写 `input`：
 
 ```dts
 &gpio {
-    fusb340_sel_hog: fusb340_sel_hog {
+    fusb340-sel-hog {
         gpio-hog;                              /* 必需（bool） */
         gpios = <GPIOA_2 GPIO_ACTIVE_HIGH>;    /* 必需 */
         input;                                 /* 必须三选一：input/output-low/output-high */
@@ -286,10 +285,10 @@ fi
 > 但只在 `BOOTSCRIPT_FORCE_UPDATE == yes || ! -f /boot/boot.cmd` 时才跑 ——
 > 那是设备上首次装/升级 bsp-cli 用的，与镜像构建路径相互独立。
 
-### ⚠ GPIO 必须写数字 51，符号名无效
+### ⚠ GPIO 必须写数字 66，符号名无效
 
 ```bash
-gpio read althea_sel 51
+gpio read althea_sel 66
 ```
 
 `GPIOA_2` / `A_2` / `FUSB340_SEL` **三种都解析不了**，只会打印 `GPIO: 'x' not found`
@@ -299,26 +298,35 @@ gpio read althea_sel 51
 - `drivers/gpio/gpio-uclass.c:176` 用**前缀匹配**，`"GPIOA_2"` vs `"periphs-banks"` 不匹配
 - 标签查找（`gpio-uclass.c:128`）只匹配已 request 的脚；`gpio-line-names` 需 `CONFIG_DM_GPIO_LOOKUP_LINE_NAME`
 
-**51 的推导**：periphs banks 顺序 `Z(0-15) H(16-24) BOOT(25-40) C(41-48) A(49-64) X(65-84)`
-（`pinctrl-meson-g12a.c:1205`，`num_pins=85`，`pin_base=EE_OFF=15`）→ GPIOA_2 偏移 `49+2=51`；
-`gpio_base` 按探测顺序累加，periphs 节点（`meson-g12-common.dtsi:271`）早于 aobus（`:1759`）
-→ base=0 → **51**。备选型 `66`。
+**GPIO 编号规则（A311D / G12B，U-Boot 全局号）**：
+`gpio_renumber()`（`gpio-uclass.c`）按各 bank 的 `gpio_count` 累加分配 `gpio_base`。
+本板 U-Boot 2026.04 中 **aobus 先 probe**，占去全局 0–14（GPIOAO_0~11 + GPIOE_0~2，
+共 15 个脚），因此 periphs bank 的 `gpio_base = 15`：
 
-> 备选型 66 的来源：**不是** `51 + EE_OFF`（`EE_OFF=15` 是 periphs 的 pin_base，
-> 与这里无关 —— 别把两个 15 混为一谈）。66 = `15 + 51`，
-> 那个 15 来自 **aobus bank 的 gpio_count**（`gpio-uclass.c` 的 `gpio_renumber()`
-> 按各 bank 的 gpio_count 累加分配 base）→ 66 对应「AO 先探测」的排布，
-> 51 对应「periphs 先探测」。上机若「贴了上拉却读到 LOW」，改
-> `/boot/armbianEnv.txt` 的 `althea_sel_num=66` 即可，不需重编。
+| periphs bank | 全局号范围 |
+|---|---|
+| Z | 15–30 |
+| H | 31–39 |
+| BOOT | 40–55 |
+| C | 56–63 |
+| **A** | **64–79** |
+| X | 80–99 |
+
+⇒ **GPIOA_2 = 15（aobus base）+ 49（A 组起点）+ 2 = 66**。
+
+⚠ **51 已作废**：那是只算 periphs 内偏移（49+2=51）、漏掉 aobus base=15 的旧推导，
+用它读错脚 → 可能选到 `-pcie.dtb` 导致 USB 全静默。默认 66 已写入
+`boot/boot-meson64.cmd:162`，需要覆盖时在 `/boot/armbianEnv.txt` 写
+`althea_sel_num=66`；**任何地方都不要再写 51**。
 
 依赖 `CONFIG_CMD_GPIO` + `CONFIG_CMD_GPIO_READ`（已在 board conf 的
 `post_config_uboot_target__extra_configs_for_halo_a311d()` 里打开）。
-
-上机在串口看这几行即可确认：
+`gpio read` 是 **U-Boot 命令**，不是 Linux 命令；平时不用手敲，开机串口看：
 ```
-althea: SEL(gpio 51 = GPIOA_2) = 1
-althea: SEL=HIGH -> PCIe
-althea: fdtfile=amlogic/meson-halo-a311d-pcie.dtb
+gpio: pin 66 (gpio 66) value is 0
+althea: SEL(gpio 66 = GPIOA_2) = 0
+althea: SEL=LOW -> USB3.0
+althea: fdtfile=amlogic/meson-halo-a311d.dtb
 ```
 
 详见 [docs/冷切换使用说明.md](docs/冷切换使用说明.md)。
@@ -408,25 +416,26 @@ dtc -I dts -O dtb -o /tmp/out.dtb /tmp/out.dts
 
 | 功能 | 引脚 | 极性 / 备注 |
 |---|---|---|
-| 运行灯 LED4 | GPIOAO_10 | `ACTIVE_HIGH`（Q8 NPN 低边 + R103 100Ω；信号经 CN3-37 `SYS_LED_B` 进底板）|
-| 红外接收 | GPIOAO_5 | `ACTIVE_LOW`（U32 IRM-V838M3；输出经 R109 100Ω → CN3-75 `IR_IN`）|
-| SPI 屏 MOSI | GPIOH_4 | 硬件 SPI1；⚠ V1.0 的 FPC2 座**无 MISO 脚**（GPIOH_5 仅引出到 CN2-12），屏只写不读 |
+| 运行灯 LED4 | GPIOAO_10 | `ACTIVE_HIGH`（Q8 NPN 低边 + R110 100Ω）|
+| 红外接收 | GPIOAO_5 | `ACTIVE_LOW`（U38 IRM-V838M3）|
+| SPI 屏 MOSI/MISO | GPIOH_4 / GPIOH_5 | 硬件 SPI1 |
 | SPI 屏 CS (SS0) | **GPIOH_6** | `ACTIVE_LOW` |
 | SPI 屏 SCLK | **GPIOH_7** | ⚠ 与 CS 别弄反 |
 | 屏 RST / RS | GPIOA_3 / GPIOA_4 | 普通 GPIO |
-| 屏背光 EN | GPIOH_8 | `ACTIVE_LOW`（Q14 MMBT3906 PNP 高边，经 R135 1kΩ）|
-| FUSB340 SEL | GPIOA_2 | LOW=USB3.0 / HIGH=PCIe（strap，不是输出）|
-| PCIe PERST# | GPIOA_0 | `ACTIVE_LOW`（R88 4.7k 上拉 A_3V3）|
-| PCIe PEWAKE | GPIOA_1 | R89 4.7k 上拉 |
-| PCIe CLKREQ# | GPIOC_7 | `ACTIVE_LOW`（R90 4.7k 下拉）|
-| **U35 SHT40**（温湿度，debug 页）| GPIOA_14/A15 | `&i2c3` ✅ 已启用，地址 0x44（ADDR 脚接地）；R128/R129 4.7kΩ 上拉 A_3V3 |
+| 屏背光 EN | GPIOH_8 | `ACTIVE_LOW`（Q12 MMBT3906 PNP 高边）|
+| FUSB340 SEL | GPIOA_2 | LOW=USB3.0 / HIGH=PCIe（R84 下拉，默认 LOW）|
+| PCIe PERST# | GPIOA_0 | `ACTIVE_LOW`（R85 4.7k 上拉 PCIE_3V3）|
+| PCIe PEWAKE | GPIOA_1 | R86 4.7k 上拉（R89=0Ω 串接）|
+| PCIe CLKREQ# | GPIOC_7 | `ACTIVE_LOW`（R87 4.7k 下拉，R90=0Ω 串接）|
+| **U41 SHT40**（温湿度，装在 SoC 背面）| GPIOA_14/A15 | `&i2c3` ✅ 已启用，**地址 0x44**（实贴国产替代料；网表料号描述 0x46 为原装料，不适用）|
 | 散热风扇 PWM | GPIOAO_11 | `&pwm_AO_ab` 0(A)，见下方 PWM 分配 |
 
-⚠ **U45 (第二颗 SHT40) 与 RTC 在 V1.0 已彻底删除**：V0.3 网表上 U45 的
-`I2C_AO_S0_SCL` / `I2C_AO_S0_SDA` 各只有 1 个连接点（就是 U45 自己）——信号线单端
-悬空，既没接 SoC 的 AO I2C 引脚，也没有上拉电阻，写节点只是误导；`rtc@51`
-(hym8563) 同理，V0.3 的 495 个元件里就没有 RTC 芯片，节点是从厂商 BSP 抄来的。
-V1.0 网表（`netlist-dump/nl_parsed_full.json`，415 元件）里两者均不存在，DTS 无需再动。
+⚠ **U45 (第二颗 SHT40) 硬件已删除**：新底板网表中不存在该器件，AO I2C 控制器
+保留但无挂载设备。U41 所在的 `TOUCH_I2C_SCL/SDA` 直连 CN2-64/62 → GPIOA_15/A14。
+→ 这颗器件收不到 ACK，驱动永远探测不到它，写节点只是误导。
+
+⚠ 同理，**`rtc@51` (hym8563) 也已移除**：本板 495 个元件里没有任何 RTC 芯片，
+该节点是从厂商 BSP 抄来的，本板无对应硬件。
 
 `&i2c_AO` 控制器本身保留（AO 域 I2C 引出到 CN3-69/71），但**不挂任何设备节点**。
 
@@ -440,7 +449,7 @@ Amlogic PWM 控制器**两两配对**（AB / CD / EF），每个控制器 2 个�
 | VDDCPU_A（A73 大核供电）| `&pwm_ab` **0**(A) | GPIOE_2 | `pwm_a_e_pins` | **核心板** |
 | VDDCPU_B（A53 小核供电）| `&pwm_AO_cd` **1**(D) | GPIOE_1 | `pwm_ao_d_e_pins` | **核心板** |
 | 32.768kHz（AP6256 WiFi 时钟）| `&pwm_ef` **0**(E) | GPIOX_16 | `pwm_e_pins` | 核心板 |
-| **散热风扇** | `&pwm_AO_ab` **0**(A) | **GPIOAO_11** | `pwm_ao_a_pins` | 底板（V1.0 驱动电路已贴：Q13 2N7002 低边 + R132 100Ω + FPC1 风扇座） |
+| **散热风扇** | `&pwm_AO_ab` **0**(A) | **GPIOAO_11** | `pwm_ao_a_pins` | 底板 |
 
 ⚠ **两个必须知道的约束**：
 
@@ -474,23 +483,32 @@ Amlogic PWM 控制器**两两配对**（AB / CD / EF），每个控制器 2 个�
 
 ## 以太网
 
-PHY = **U17 = YT8531H-CA**（裕太微 Motorcomm，网表实测；Pin-to-Pin 兼容 RTL8211F）。⚠ V0.3 时 PHY 是 U23，V1.0 改位号 U23 让给了 M.2 连接器（APCI0107-P001A）
-RGMII 千兆，`reg = <1>`（strap 实测），`phy-mode = "rgmii"`，**RGMII 两端都不加延时**：
+PHY = **U19 = YT8531H-CA**（裕太微 Motorcomm，新底板网表实测；Pin-to-Pin 兼容 RTL8211F）。
+
+**RGMII IO 电压域 = 1.8V（`ETH_VDDIO`）**：由 **U19(YT8531H-CA) 内部 LDO 产生**，
+从 U19.28 输出 `ETH_VDDIO`，供 RGMII/MDIO/strap 上拉，并经 CN3.34 送核心板作 MAC 侧
+RGMII IO 电压参考（核心板 `VDDIO_X`=CN3.58 经 R3(0Ω, 贴) 接 `VDDIO_AO18`=1.8V，
+同属 1.8V 域）。R115/R117(0Ω) 均 **BOM=no**，避免底板 3.3V 倒灌进 PHY 内部 1.8V LDO。
+旧板 U23.28 接的是 `A_3V3`(3.3V)，**电压域已变，旧板延时结论不适用**。
+
+`reg = <1>`（R79/PHYAD0 上拉 =1、R80/PHYAD1 下拉 =0、R81/PHYAD2 下拉 =0），
+`phy-mode = "rgmii-id"`，**PHY 提供双向延时、MAC 侧不加延时**：
 
 ```dts
 &ethmac {
     pinctrl-0 = <&eth_pins>, <&eth_rgmii_pins>;
     pinctrl-names = "default";
     status = "okay";
-    phy-mode = "rgmii";
+    phy-mode = "rgmii-id";
     phy-handle = <&external_phy>;
-    amlogic,tx-delay-ns = <2>;
 };
 
 &ext_mdio {
     external_phy: ethernet-phy@1 {
         reg = <1>;
         max-speed = <1000>;
+        motorcomm,led1-config = <0x2600>;  /* 黄灯：Act 闪烁 */
+        motorcomm,led2-config = <0x0070>;  /* 绿灯：任意速率 Link 常亮 */
     };
 };
 ```
@@ -504,28 +522,19 @@ armbian `config/kernel/linux-meson64-current.config:926` 是 `CONFIG_MOTORCOMM_P
 （edge 配置 `:896` 同为 `=m`）。**模块形式够用**：phylib 在 MDIO 枚举到 PHY 时
 按 ID 自动 `request_module()` 加载 `motorcomm.ko`，不需要 `modules-load.d`。
 
-### ⚠⚠ RGMII 延时：两端都不加（2026-11-09 真机实测，1Gbps 跑通）
+### ⚠⚠ RGMII 延时：PHY 双向延时，MAC 不加（新底板 1.8V 域）
 
-⚠ **不要写 `rx-internal-delay-ps`**。A311D = `amlogic,meson-g12a-dwmac` →
-`has_prg_eth1_rgmii_rx_delay = true` → 该属性被写进 `PRG_ETH1` 的 `CFG_RXCLK_DLY`
-（0..3000ps、200ps 步进），给**输入 RX_CLK** 加延迟 = 把采样点往后推。
+新底板硬件 strap（按 `Add into BOM` 实测）：
+- `R72`(4.7kΩ, 贴) 把 `PHY0_RXD0/RXDLY` 上拉到 `ETH_VDDIO`，`R76`(下拉) **不贴** → **RXDLY = 1**
+- `R78`(4.7kΩ, 贴) 把 `PHY0_RXD1/TXDLY` 上拉到 `ETH_VDDIO`，`R68`(下拉) **不贴** → **TXDLY = 1**
+- `R62` = 22Ω `RGMII_RX_CLK` 串联电阻（不是 strap）；`R70` = `PLLOFF` 下拉（不贴）
 
-| MAC `rx-internal-delay-ps` | 实测（1Gbps 真机） |
-|---|---|
-| **0** | ✅ `framecount` 增长、`crc_error=0`、DHCP 拿到 `192.168.5.120`、ping 8.8.8.8 通 |
-| 2000 | ❌ 帧能进但 **100% CRC 错**（RX packets=0） |
-| 3000 | ❌ 连帧都同步不了（`framecount=0`） |
+PHY 已由 strap 开启 TX/RX 双向延时，故 DTS 用 `phy-mode = "rgmii-id"`，
+**不写 `amlogic,tx-delay-ns`、不写 `rx-internal-delay-ps`**（MAC 侧不再加延时，
+避免与 PHY 叠加成双重 TX 延时）。
 
-⚠ 也**不要**用 `phy-mode = "rgmii-id"` / `"rgmii-rxid"`：`rgmii-rxid` 让 motorcomm
-给 PHY 加 RX delay，但 `dwmac-meson8b.c` 在同一 switch 的另一分支把 MAC 侧
-`cfg_rxclk_dly` 清零 —— **两个驱动互斥，软件没法同时给两侧加**。
-实测 `rgmii-rxid` + PHY 1950ps → `framecount=0`。
-
-⚠ **硬件 strap：底板 R62(RXDLY) / R70(TXDLY) 两颗都不要贴**。
-R70 会给 MAC→PHY 方向再加 2ns（与 `amlogic,tx-delay-ns=2` 重复），
-R62 同理会破坏 PHY→MAC 方向。且 `motorcomm.c` 的
-`ytphy_rgmii_clk_delay_config()` 在 `phy-mode="rgmii"` 下会把 PHY `0xA003` 的
-RX delay / GE TX delay 字段**清零**（覆盖 strap）。
+⚠ 旧板（3.3V 域、R70/R62 不贴）的 `phy-mode="rgmii"` + `amlogic,tx-delay-ns=<2>`
+及「两端都不加延时」结论**不适用于新底板**，切勿按旧记录改回去。新板链路待真机验证。
 
 ### ⚠⚠ PHY LED（RJ45 两侧两盏灯）
 
@@ -534,25 +543,26 @@ RX delay / GE TX delay 字段**清零**（覆盖 strap）。
 YT8531 的三个 LED 引脚与 `CFG_*` 复用（strap 只在上电瞬间采样，之后转为 LED 输出，
 行为完全由 `LEDx_CFG` 寄存器 `EXT_0xA00C/0xA00D/0xA00E` 决定）：
 
-| PHY 引脚 | 本板接法 | 出厂默认（datasheet Table 7） |
+| PHY 引脚 | 新底板接法 | 出厂默认（datasheet Table 7） |
 |---|---|---|
-| .32 = LED0/CFG_EXT | 只接 R81(4.7k) 到 GND，**没接灯** | 常亮 = **10M** link |
-| .33 = LED1/CFG_LDO0 | R67(510Ω) → RJ1.11 → **绿灯** | 常亮 = **100M** link |
-| .34 = LED2/CFG_LDO1 | R66(510Ω) → RJ1.14 → **黄灯** | 常亮 = **1000M** link |
+| .32 = LED0/CFG_EXT | R69(4.7k) → GND，**没接灯** | 常亮 = **10M** link |
+| .33 = LED1/CFG_LDO0 | R22(510Ω) → RJ1.14 → **黄灯** | 常亮 = **100M** link |
+| .34 = LED2/CFG_LDO1 | R32(510Ω) → RJ1.12 → **绿灯** | 常亮 = **1000M** link |
 
-出厂是「**一盏灯管一档速率**」。本板只接了 LED1/LED2，1G 链路时点亮的是**黄灯**，
-而**绿灯是 100M 灯**，全程不亮 —— 与实测「绿灯从来没反应、降速到 100M 时亮过」完全吻合。
-绿灯在 1G 下不亮是**出厂语义**，不是硬件故障。
+CFG strap：`R73`(4.7k) 上拉 `LED2/CFG_LDO1` 到 3.3V、`R74`(4.7k) 下拉 `LED1/CFG_LDO0`
+到 GND、`R75`（LED2 下拉）不贴、`R69` 下拉 `CFG_EXT` 到 GND。
 
-本板改成常规 RJ45 语义（绿灯 = 链路通 + 活动闪；黄灯 = 1000M + 活动闪）：
+新底板目标：**绿灯任意速率 Link 常亮、黄灯 Act 闪烁**。
+按 `EXT_0xA00E (LED2_CFG) = 0x0070`（绿灯，bit4/5/6 = 10M/100M/1000M link_on）、
+`EXT_0xA00D (LED1_CFG) = 0x2600`（黄灯，bit13/10/9 = act_blk_ind / txact / rxact）：
 
 ```dts
 &ext_mdio {
     external_phy: ethernet-phy@1 {
         reg = <1>;
         max-speed = <1000>;
-        motorcomm,led1-config = <0x2670>;  /* 绿灯：任意速率 link + 活动闪 */
-        motorcomm,led2-config = <0x2640>;  /* 黄灯：1000M link + 活动闪 */
+        motorcomm,led1-config = <0x2600>;  /* LED1_CFG / 0xA00D：黄灯 Act 闪烁 */
+        motorcomm,led2-config = <0x0070>;  /* LED2_CFG / 0xA00E：绿灯 Link 常亮 */
     };
 };
 ```
@@ -878,14 +888,14 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 
 | 项 | 说明 |
 |---|---|
-| **已从 TF 卡启动 Armbian，剩余功能待验** | 2026-11-09 12:25 清除 eMMC 三处 FIP 后跑通（`root@halo-a311d`，根在 TF 卡）。**尚未验证**：YT8531H-CA 以太网链路、冷切换 `gpio read 51` 的真机值、PCIe/USB3.0 两种 dtb 变体实际切换结果、音频/风扇（V1.0 风扇电路已贴但未上机验证）。见「刷写与启动顺序」|
-| `gpio read` 编号 | 51 是按「periphs 先探测」推的。上机若「贴了上拉却读到 LOW」，改 `althea_sel_num=66` 即可，不需重编 |
+| **已从 TF 卡启动 Armbian，剩余功能待验** | 2026-11-09 12:25 清除 eMMC 三处 FIP 后跑通（`root@halo-a311d`，根在 TF 卡）。**新底板尚未验证**：1.8V RGMII 链路、PHY LED、冷切换 `gpio read 66`、PCIe/USB3.0 两种 dtb 变体切换、风扇。见「刷写与启动顺序」|
+| `gpio read` 编号 | 真机正确值为 **66**（旧值 51 已作废）；`armbianEnv.txt` 可用 `althea_sel_num` 覆盖，不需重编 |
 | 音频 | **完全不使用音频功能**。DTS 里 TDM/PDM/声卡相关节点（`&tdmif_a`、`&tdmin_a`、`&tdmout_a`、`&toddr_a~c` 等）全部不使能 |
-| **散热风扇不转** | V0.3 时驱动电路未贴（`PWM_FAN` 只连一颗 1N5819WT）。**V1.0 已补齐**：GPIOAO_11 → CN3-79 `FAN_PWM` → R132 100Ω → Q13(2N7002) 低边开关 → R131 22Ω → FPC1 风扇座。硬件通了，剩下是 thermal-zones 联动（见下行） |
-| **风扇温度联动未做** | SHT40（U35，debug 页）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。V1.0 风扇电路已贴，可上机实测后定阈值 |
+| **散热风扇转向待实测** | 新底板已实装：`FAN_PWM`(GPIOAO_11) → R127(100Ω) → Q11(2N7002 NMOS) → R125(100k 上拉) → R126(22Ω) → `PWM_OUT` → **CN7**(HC-1.25-3PWT)。Q11 低边反相，若实测占空比越大转速越低，把 `pwms = <&pwm_AO_ab 0 1250 0>` 末位改 `PWM_POLARITY_INVERTED`(1) |
+| **风扇温度联动未做** | SHT40（U41，实贴国产替代料、地址 0x44，装在 SoC 背面）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。待layout 定稿、拿到实物后做 |
 | 降频保护用默认值 | `cpu-thermal` 的 85/95/110°C 三档 + cooling-map 65%/72% 都是上游默认值，未按本板散热能力调整 |
 | `clock-latency-ns` 缺失 | 上游 18 个 OPP 档里只有两个 1.0 GHz 各带 `= <50000>`，其余 16 档缺省 → 内核按全表最大值 50 µs 算。补齐需要**实测**电压切换时间 |
-| U45 SHT40 / RTC | **硬件已删除**（V0.3 时网表上 I2C 线单端悬空本就不可读；V1.0 网表已无此器件）。DTS 里从未挂节点，无需处理 |
+| U45 SHT40 | **硬件已删除**。网表上其 I2C 线单端悬空（无 SoC 端、无上拉），本就读不到，DTS 里也已移除 |
 
 ---
 

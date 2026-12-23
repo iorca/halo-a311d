@@ -157,8 +157,8 @@ fi
 # ⚠ 为什么必须改默认值：读错编号会读到别的 GPIO，若读回 1 就选
 #   meson-halo-a311d-pcie.dtb —— 那个 dtb 里 &usb status="disabled"，
 #   USB 控制器整个不存在，OTG 口和 SL6341D Hub 两路必然全静默。
-#   换 U-Boot 版本导致 bank 顺序变回「periphs 先」时，用
-#   /boot/armbianEnv.txt 写 althea_sel_num=51 覆盖，别再改这里。
+#   GPIOA_2 的 U-Boot 全局编号固定为 66（51 只是 periphs 内偏移，不是全局号，
+#   已作废，任何地方都不要再用 51）。需要覆盖时写 althea_sel_num=66。
 if test -z "${althea_sel_num}"; then setenv althea_sel_num "66"; fi
 setenv althea_fdt_usb3 "amlogic/meson-halo-a311d.dtb"
 setenv althea_fdt_pcie "amlogic/meson-halo-a311d-pcie.dtb"
@@ -167,7 +167,7 @@ gpio read althea_sel ${althea_sel_num}
 
 if test -z "${althea_sel}"; then
 	echo "althea: WARNING: gpio read ${althea_sel_num} failed"
-	echo "althea: check CONFIG_CMD_GPIO + CONFIG_CMD_GPIO_READ, or try althea_sel_num=51"
+	echo "althea: check CONFIG_CMD_GPIO + CONFIG_CMD_GPIO_READ, or set althea_sel_num=66 in /boot/armbianEnv.txt"
 	echo "althea: falling back to USB3.0 dtb"
 	setenv althea_sel "0"
 fi
