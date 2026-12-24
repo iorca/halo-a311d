@@ -684,10 +684,8 @@ jobs:
             base="$(basename "$f")"
             cp -a "$f" "$STAGE/${TAG}-${base}"
           done
-          # deb 也放进去（可选，但便于单独取内核包）
-          find output -name '*.deb' 2>/dev/null | head -10 | while read -r d; do
-            cp -a "$d" "$STAGE/"
-          done
+          # Release 只放可刷镜像 + 本板 DTB；编译产生的 .deb（含 armbian-firmware、
+          # base-files、linux-headers 等）不进 Release，需要时从 Actions artifacts 取
 
           echo
           echo "=== 发布清单 ==="
