@@ -12,10 +12,6 @@
 #   3. scripts/deploy-to-build.sh 注入板级文件
 #   4. compile.sh kernel BOARD=halo-a311d BRANCH=current
 #
-# 缓存策略:
-#   内核源码树最大(~10GB)，只缓存 armbian 的 cache/sources
-#   armbian 支持增量编译，命中缓存后第二次快很多
-#
 # 手动触发可改target:
 #   target=kernel    只编内核 deb（默认）
 #   target=uboot     只编 u-boot
@@ -184,79 +180,12 @@ jobs:
           dtc --version
           echo "arch: $(uname -m)"
 
-      # =====================================================================
-      # 缓存（实测耗时分布：拉源码 2min / 编译 45min / rootfs+镜像 27min）
-      #
-      # 1) sources —— 源码 clone（内核树约 10GB，省首次 clone 十几分钟）
-      #    ⚠ key **绝不能带 hashFiles('dt/**')**：改一次 dts 就整树失效重下，
-      #      dts 不影响源码树。
-      #    ⚠ 也不**只用**上游 SHA 做 key：SHA 一变就 miss，得不偿失。
-      #      用「固定 v4 + SHA」两段式：
-      #        - 命中 v4 前缀 → armbian 自己 git fetch 增量更新（几秒）
-      #        - SHA 也匹配  → 全新缓存（上游大更新时）
-      # 2) apt —— 编译依赖（gcc、bc、flex、qemu-user-static 等）
-      #
-      #❌ 不用 ccache（2026-10-20 实测确认无效）：
-      #   实测 ccache 缓存目录编译前后都是 224 KiB，命中率统计一条没有，
-      #   实际编译命令里也没有 ccache 前缀（`ccache /usr/bin/aarch64-...` 出现 0 次）。
-      #   原因：GitHub 官方 runner 是**无状态 ephemeral 容器**，每次全新；
-      #   ccache 依赖跨 run 的本地缓存目录，而 actions/cache 有 10GB 硬上限 +
-      #   保存时机在 job 末尾，编译产物能否落盘不可控。
-      #   → 已移除相关步骤与 ENABLE_EXTENSIONS=ccache，减少误导。
-      #   → 真要加速内核编译，只能用自托管 runner 或 ccache-remote（需外部 Redis）。
-      # =====================================================================
-      - name: Resolve armbian upstream SHA
-        id: armbian_sha
-        run: |
-          set -eu
-          SHA=$(git ls-remote https://github.com/armbian/build.git HEAD | cut -f1)
-          echo "armbian/build HEAD = ${SHA:0:12}"
-          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
-
-      - name: Cache armbian sources
-        uses: actions/cache@v5
-        with:
-          path: armbian-build/cache/sources
-          key: arm-sources-v4-${{ env.BRANCH }}-${{ env.FAMILY }}-${{ steps.armbian_sha.outputs.sha }}
-          # 第一优先前缀：命中任意历史缓存 → armbian 自己增量 fetch（几秒）
-          restore-keys: |
-            arm-sources-v4-${{ env.BRANCH }}-${{ env.FAMILY }}-
-
-      - name: Cache apt packages
-        uses: actions/cache@v5
-        with:
-          # ⚠ 只缓存用户态 ~/.cache。/var/cache/apt 是 root 属主（archives/lock、partial），
-          #   后置保存时 tar 报 Permission denied → 整个缓存保存失败（exit 2）。
-          path: |
-            ~/.cache
-          key: apt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/kernel.yml') }}
-          restore-keys: apt-${{ runner.os }}-${{ runner.arch }}-
-
       - name: Clone armbian/build
+        # 不用 actions/cache（CI 缓存已搁置并移除）：每次 run 全新 clone。
         run: |
           set -eux
           B="$GITHUB_WORKSPACE/armbian-build"
-          # ⚠ actions/cache 会先恢复 cache/sources（目录已存在且非空），
-          #   直接 git clone 报 "destination path already exists and is not an empty directory"
-          #   → 只在缺失时 clone；已存在则增量更新
-          if [ -d "$B/.git" ]; then
-            echo "已存在 clone，增量更新"
-            git -C "$B" fetch --depth 1 origin main
-            git -C "$B" reset --hard origin/main
-            git -C "$B" clean -fd
-          else
-            if [ -d "$B" ] && [ -n "$(ls -A "$B" 2>/dev/null)" ]; then
-              echo "目标目录非空(cache 恢复)，先保留 cache/sources"
-              mkdir -p /tmp/keep
-              [ -d "$B/cache/sources" ] && mv "$B/cache/sources" /tmp/keep/sources || true
-              rm -rf "$B"
-              git clone --depth 1 https://github.com/armbian/build.git "$B"
-              mkdir -p "$B/cache"
-              [ -d /tmp/keep/sources ] && mv /tmp/keep/sources "$B/cache/sources" || true
-            else
-              git clone --depth 1 https://github.com/armbian/build.git "$B"
-            fi
-          fi
+          git clone --depth 1 https://github.com/armbian/build.git "$B"
           # 官方排除 /userpatches，要提交注入结果必须去掉
           sed -i 's|^/userpatches$|# /userpatches (CI: injected)|' "$B/.gitignore"
           mkdir -p "$B/userpatches"
@@ -582,20 +511,6 @@ jobs:
               exit 1
           fi
           echo ">>> 产物 OPP 表与上游一致（$TARGET_KIND）"
-
-      - name: Fix cache permissions
-        # actions/cache 后置保存在 job 结束后由 runner 用户 tar 缓存目录。
-        # 内核构建会在 cache/sources/.../linux-kernel-worktree 留下 root 属主文件
-        # （如 usr/initramfs_data.cpio），tar 读不了 → "Permission denied" → exit 2，
-        # 整个 sources 缓存永远存不进去（恢复到的只是 193B 空包）。
-        # 构建结束后统一把属主改回 runner 用户，让后置保存能成功。
-        if: always()
-        run: |
-          set -eu
-          if [ -d armbian-build/cache/sources ]; then
-            sudo chown -R "$(id -u):$(id -g)" armbian-build/cache/sources
-            echo "cache/sources 属主已改回 $(id -un)"
-          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5
