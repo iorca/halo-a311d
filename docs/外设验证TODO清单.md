@@ -206,7 +206,7 @@ BT_REG_ON(pin34) 经 R147(47k 下拉) + R145(33k) → CN2-58 = **GPIOA_13**，
 `&pcie` 与 `&usb` 共用 `usb3_pcie_phy`，**PHY 归属编译期定死**：
 - 当前 `meson-halo-a311d.dtb`：`&usb okay` / `&pcie disabled` → **M.2 永远测不到**
 - 必须刷 `meson-halo-a311d-pcie.dtb`（`&pcie okay` + `reset-gpios=<&gpio GPIOA_0 GPIO_ACTIVE_LOW>`，
-  `&usb disabled`），且 FUSB340 SEL 需为 HIGH（贴 R87 上拉）或用 `althea_mode=pcie` 覆盖
+  `&usb disabled`），且 FUSB340 SEL 需为 HIGH（贴 R82 上拉；V1.2 位号）或用 `althea_mode=pcie` 覆盖
 
 ### 验证步骤
 ```bash
@@ -392,7 +392,7 @@ USB xHCI 双 bus + USB2 大容量存储枚举、SD 卡座、
    写错 = 编译成功但包里没本板 dtb。
 4. push 触发的 `TARGET_KIND=kernel` 只出 deb；要出镜像必须手动 dispatch `target=build`。
 5. M.2 与 USB3 Hub **共用 `usb3_pcie_phy`**，一次只能验一个，必须换 dtb + 重启（冷切换）。
-6. 本地 Windows 无 dtc；板上 dtc/fdtget/fdtput 可验语法。别删 `work/`。
+6. 本地 Windows 无 dtc；板上 dtc/fdtget/fdtput 可验语法。
 
 ---
 

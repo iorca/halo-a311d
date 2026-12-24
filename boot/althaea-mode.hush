@@ -41,7 +41,13 @@ if test -z "${althea_sel}"; then
 fi
 echo "SEL(gpio ${althea_sel_num} = GPIOA_2) = ${althea_sel}"
 
-if test "${althea_sel}" = "1"; then
+if test "${althea_mode}" = "pcie"; then
+    echo "override althea_mode=pcie (mux still set by the resistor)"
+    setenv fdtfile ${althea_fdt_pcie}
+elif test "${althea_mode}" = "usb3"; then
+    echo "override althea_mode=usb3"
+    setenv fdtfile ${althea_fdt_usb3}
+elif test "${althea_sel}" = "1"; then
     echo "SEL=HIGH -> PCIe"
     setenv fdtfile ${althea_fdt_pcie}
 else
