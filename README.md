@@ -175,7 +175,6 @@ scripts/customize-image.sh        chroot 内执行，把 overlay 文件放进镜
 .github/workflows/dtb-check.yml   CI：dtb 语法快检
 .github/workflows/kernel.yml      CI：ARM64 armbian 构建
 docs/                             文档、厂商 DTS、VIM3 参考、电源树
-work/ netlist-dump/               过程性分析脚本与网表导出
 ```
 
 ---
@@ -454,8 +453,8 @@ Amlogic PWM 控制器**两两配对**（AB / CD / EF），每个控制器 2 个�
 
 ⚠ **两个必须知道的约束**：
 
-1. **`GPIOE_1` / `GPIOE_2` 是核心板（SoM）上的引脚**，底板网表
-   （`netlist-dump/`）里查不到是**正常的** —— 那份网表只覆盖底板。
+1. **`GPIOE_1` / `GPIOE_2` 是核心板（SoM）上的引脚**，底板网表/引脚表里
+   查不到是**正常的** —— 网表只覆盖底板。
    查这类脚要拿核心板原理图。
 
 2. **同一个 PWM 控制器无法给两个通道配不同引脚**。
@@ -909,10 +908,10 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 
 | 项 | 说明 |
 |---|---|
-| **MAIN_V1.2 新底板待真机实测（6 项）** | ① 风扇 PWM 极性（Q11 反相）② BT `hci0`（GPIOAO_8）③ 1.8V RGMII 1G 链路 + PHY LED 灯色（`0x2600`/`0x0070`）④ SHT40 0x44 枚举（U41 国产替代料）⑤ WiFi SDIO 25MHz/提速（等长+包地+M.2）⑥ `pcie_3v3` 上电时序 + NVMe 一次枚举。已闭环勿再列：冷切换 `gpio read 66`、SD 卡 CD `GPIOC_6`、旧板 1G/BT/WiFi/SHT40。见「刷写与启动顺序」|
+| **MAIN_V1.2 新底板待真机实测（6 项）** | ① 风扇转向确认（DTS 已按 Q11 反相设 `PWM_POLARITY_INVERTED`）② BT `hci0`（GPIOAO_8）③ 1.8V RGMII 1G 链路 + PHY LED 灯色（`0x2600`/`0x0070`）④ SHT40 0x44 枚举（U41 国产替代料）⑤ WiFi SDIO 25MHz/提速（等长+包地+M.2）⑥ `pcie_3v3` 上电时序 + NVMe 一次枚举。已闭环勿再列：冷切换 `gpio read 66`、SD 卡 CD `GPIOC_6`、旧板 1G/BT/WiFi/SHT40。见「刷写与启动顺序」|
 | `gpio read` 编号 | 真机正确值为 **66**（旧值 51 已作废）；`armbianEnv.txt` 可用 `althea_sel_num` 覆盖，不需重编 |
 | 音频 | **完全不使用音频功能**。DTS 里 TDM/PDM/声卡相关节点（`&tdmif_a`、`&tdmin_a`、`&tdmout_a`、`&toddr_a~c` 等）全部不使能 |
-| **散热风扇转向待实测** | 新底板已实装：`FAN_PWM`(GPIOAO_11) → R127(100Ω) → Q11(2N7002 NMOS) → R125(100k 上拉) → R126(22Ω) → `PWM_OUT` → **CN7**(HC-1.25-3PWT)。周期已改 25 kHz（`40000` ns，原 1250 ns/800 kHz 是抄 CPU 调压值）；Q11 低边反相，若实测占空比越大转速越低，把 `pwms = <&pwm_AO_ab 0 40000 0>` 末位改 `PWM_POLARITY_INVERTED`(1) |
+| **散热风扇极性（已按电路反相，待上板确认转向）** | `FAN_PWM`(GPIOAO_11) → R127(100Ω) → Q11(2N7002 NMOS) → R125(100k 上拉) → R126(22Ω) → `PWM_OUT` → **CN7**(HC-1.25-3PWT)。周期 25 kHz（`40000` ns）；Q11 低边反相，DTS 已用 `pwms = <&pwm_AO_ab 0 40000 PWM_POLARITY_INVERTED>`：pwm-fan probe 默认 `MAX_PWM` → 物理 0% → Q11 截止 → 上拉 → 满速，`pwm1=0` 停转；若上板实测相反，去掉该 flag |
 | **风扇温度联动未做** | SHT40（U41，实贴国产替代料、地址 0x44，装在 SoC 背面）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。待新底板实测温度后做 |
 | 降频保护用默认值 | `cpu-thermal` 的 85/95/110°C 三档 + cooling-map 65%/72% 都是上游默认值，未按本板散热能力调整 |
 | `clock-latency-ns` 缺失 | 上游 18 个 OPP 档里只有两个 1.0 GHz 各带 `= <50000>`，其余 16 档缺省 → 内核按全表最大值 50 µs 算。补齐需要**实测**电压切换时间 |
