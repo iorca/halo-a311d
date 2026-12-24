@@ -537,9 +537,22 @@ PHY 已由 strap 开启 TX/RX 双向延时，故 DTS 用 `phy-mode = "rgmii-id"`
 ⚠ 旧板（3.3V 域、R70/R62 不贴）的 `phy-mode="rgmii"` + `amlogic,tx-delay-ns=<2>`
 及「两端都不加延时」结论**不适用于新底板**，切勿按旧记录改回去。新板链路待真机验证。
 
-### ⚠⚠ PHY LED（RJ45 两侧两盏灯）
+### PHY LED（RJ45 两侧两盏灯）
 
-**根因不是硬件坏，是 YT8531 的出厂 LED 语义与本板接法不匹配。**
+**当前硬件接线正确，无需改板或飞线**；软件配置 `EXT_0xA00D = 0x2600`、`EXT_0xA00E = 0x0070` 不变。
+
+YT8531 Datasheet Table 23~26（`LED_GENERAL_CFG` / `LED0~2_CFG`）**无软件极性位**，
+极性规则写在 Motorcomm 官方参考设计 **YT8531(D)(P) Reference Design V1.3** 图纸注释中：
+`"if the LED pin is pulled high, it will be an active low output. And if the LED pin is pulled low, it will be an active high output."`
+即 **上拉 = 低有效，下拉 = 高有效**（上拉接 DVDD33）。
+
+| 灯色 | 接线 | Strapping | 原厂规定极性 | 判定 |
+|---|---|---|---|---|
+| 黄灯 | `U19.33→R22(510Ω)→RJ1.14(Y+)`，`RJ1.13(Y-)=GND` | `R74` 4.7k 下拉 | 高有效 | 匹配（共阴，高电平亮） |
+| 绿灯 | `U19.34→R32(510Ω)→RJ1.12(G-)`，`RJ1.11(G+)=VCC3.3V` | `R73` 4.7k 上拉 | 低有效 | 匹配（共阳，低电平亮） |
+
+原厂参考设计限流示例 330Ω，本板 `R22`/`R32` 用 510Ω 更保守，安全。
+⚠ 硬件红线：切勿改 `R73`/`R74` 上下拉方向，否则 `CFG_LDO[1:0]` 偏离 `2'b10`，`ETH_VDDIO` 电压域会错。
 
 YT8531 的三个 LED 引脚与 `CFG_*` 复用（strap 只在上电瞬间采样，之后转为 LED 输出，
 行为完全由 `LEDx_CFG` 寄存器 `EXT_0xA00C/0xA00D/0xA00E` 决定）：
@@ -562,6 +575,9 @@ CFG strap：`R73`(4.7k) 上拉 `LED2/CFG_LDO1` 到 3.3V、`R74`(4.7k) 下拉 `LE
     external_phy: ethernet-phy@1 {
         reg = <1>;
         max-speed = <1000>;
+        reset-gpios = <&gpio GPIOZ_15 GPIO_ACTIVE_LOW>;
+        reset-assert-us = <20000>;
+        reset-deassert-us = <80000>;
         motorcomm,led1-config = <0x2600>;  /* LED1_CFG / 0xA00D：黄灯 Act 闪烁 */
         motorcomm,led2-config = <0x0070>;  /* LED2_CFG / 0xA00E：绿灯 Link 常亮 */
     };
@@ -822,7 +838,7 @@ dd if=/dev/zero of=/dev/mmcblkXboot1 bs=1MiB count=4
 | 做法 | 结果 | 原因 |
 |---|---|---|
 | 直接插 TF 卡上电 | 起厂商 Android | BootROM 优先 eMMC，不 fallback 到 SD |
-| 按住 SW3(EMMC_KEY) 上电 | `POC:F→D`、多出 `USB:0`，仍 `EMMC:0;READ:0` | 拉低 BOOT_5 只是把 **USB** 提到首位（强制 USB 烧录模式），不是切 SD |
+| 按住 SW2(EMMC_KEY) 上电 | `POC:F→D`、多出 `USB:0`，仍 `EMMC:0;READ:0` | 拉低 BOOT_5 只是把 **USB** 提到首位（强制 USB 烧录模式），不是切 SD |
 | 读卡器 + TF 卡插 OTG 口 | 仍起厂商 Android | BootROM 的 USB 启动是 **USB Device 专有协议**（`1b8e:c003`，需 PC 主动推固件），不是 USB Host 读 Mass Storage |
 
 **USB_Burning_Tool 报「解析烧录固件失败」是格式问题，不是镜像坏**：该工具只吃
@@ -874,7 +890,7 @@ dd if=fip-with-mainline-uboot.bin of=/dev/mmcblkXboot1 bs=512 seek=1
 
 ### 备选：USB 启动（不动 eMMC）
 
-按住 SW3 上电使 POC 走 USB 首位，PC 端用 `pyamlboot` 的 `boot-g12.py`
+按住 SW2 上电使 POC 走 USB 首位，PC 端用 `pyamlboot` 的 `boot-g12.py`
 （postmarketOS wiki 明确列 A311D 支持）或 Amlogic 的工具把 FIP 推进内存执行。
 零风险，但要装工具、配 USB 线，且需要另做准备可用于 USB 加载的 FIP。
 
@@ -896,7 +912,7 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 | **MAIN_V1.2 新底板待真机实测（6 项）** | ① 风扇 PWM 极性（Q11 反相）② BT `hci0`（GPIOAO_8）③ 1.8V RGMII 1G 链路 + PHY LED 灯色（`0x2600`/`0x0070`）④ SHT40 0x44 枚举（U41 国产替代料）⑤ WiFi SDIO 25MHz/提速（等长+包地+M.2）⑥ `pcie_3v3` 上电时序 + NVMe 一次枚举。已闭环勿再列：冷切换 `gpio read 66`、SD 卡 CD `GPIOC_6`、旧板 1G/BT/WiFi/SHT40。见「刷写与启动顺序」|
 | `gpio read` 编号 | 真机正确值为 **66**（旧值 51 已作废）；`armbianEnv.txt` 可用 `althea_sel_num` 覆盖，不需重编 |
 | 音频 | **完全不使用音频功能**。DTS 里 TDM/PDM/声卡相关节点（`&tdmif_a`、`&tdmin_a`、`&tdmout_a`、`&toddr_a~c` 等）全部不使能 |
-| **散热风扇转向待实测** | 新底板已实装：`FAN_PWM`(GPIOAO_11) → R127(100Ω) → Q11(2N7002 NMOS) → R125(100k 上拉) → R126(22Ω) → `PWM_OUT` → **CN7**(HC-1.25-3PWT)。Q11 低边反相，若实测占空比越大转速越低，把 `pwms = <&pwm_AO_ab 0 1250 0>` 末位改 `PWM_POLARITY_INVERTED`(1) |
+| **散热风扇转向待实测** | 新底板已实装：`FAN_PWM`(GPIOAO_11) → R127(100Ω) → Q11(2N7002 NMOS) → R125(100k 上拉) → R126(22Ω) → `PWM_OUT` → **CN7**(HC-1.25-3PWT)。周期已改 25 kHz（`40000` ns，原 1250 ns/800 kHz 是抄 CPU 调压值）；Q11 低边反相，若实测占空比越大转速越低，把 `pwms = <&pwm_AO_ab 0 40000 0>` 末位改 `PWM_POLARITY_INVERTED`(1) |
 | **风扇温度联动未做** | SHT40（U41，实贴国产替代料、地址 0x44，装在 SoC 背面）已在 `&i2c3` 上启用，但**没接进 thermal-zones** —— 设阈值需要实测温度。待新底板实测温度后做 |
 | 降频保护用默认值 | `cpu-thermal` 的 85/95/110°C 三档 + cooling-map 65%/72% 都是上游默认值，未按本板散热能力调整 |
 | `clock-latency-ns` 缺失 | 上游 18 个 OPP 档里只有两个 1.0 GHz 各带 `= <50000>`，其余 16 档缺省 → 内核按全表最大值 50 µs 算。补齐需要**实测**电压切换时间 |
@@ -911,6 +927,7 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 
 | 文件 | 内容 |
 |---|---|
+| [docs/YT8531H-CA_LED与寄存器配置指南.html](docs/YT8531H-CA_LED与寄存器配置指南.html) | YT8531H-CA 可复用技术路径：画板 strapping 与 LED 极性决策、LED 位域/预设、复位时序、phytool 实操 |
 | [docs/冷切换使用说明.md](docs/冷切换使用说明.md) | PCIe/USB3.0 冷切换：跳线、boot.cmd 链路、gpio 编号推导、排错 |
 | [docs/DTS适配要求.md](docs/DTS适配要求.md) | DTS 适配要求与检查项 |
 | [docs/GPIO_外设对应表.md](docs/GPIO_外设对应表.md) | GPIO 与外设对应关系 |

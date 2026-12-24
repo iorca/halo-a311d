@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YT8531H-CA LED 与寄存器配置指南（halo-a311d · 可复用技术路径）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND,wdth@1..1000,0..100,25..151&family=Google+Sans+Code:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light dark;
+  --ff-sans: "Google Sans Flex", "Google Sans", -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC", Roboto, sans-serif;
+  --ff-mono: "Google Sans Code", "Google Sans Mono", ui-monospace, SFMono-Regular, monospace;
+  --sp-xs: 4px; --sp-s: 8px; --sp-m: 12px; --sp-l: 16px; --sp-xl: 20px; --sp-2xl: 24px;
+  --r-sm: 12px; --r-sub: 16px; --r-well: 20px; --r-l: 24px; --r-card: 40px; --r-pill: 9999px;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --surface: #faf9f9;
+  --surface-bright: #ffffff;
+  --surface-dim: #f2f0f0;
+  --surface-high: #e6e6e6;
+  --on-surface: #000000;
+  --on-surface-variant: rgba(0, 0, 0, 0.58);
+  --on-surface-low: rgba(0, 0, 0, 0.08);
+  --stroke: rgba(0, 0, 0, 0.12);
+  --accent: #3186ff;     --accent-bg: #f0f5fa;
+  --positive: #008052;   --positive-bg: #eef6f0;
+  --warning: #7a5200;    --warning-bg: #f8f5ec;
+  --error: #c52824;      --error-bg: #faf1f1;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark; --surface: #0f0f0f; --surface-bright: #1f1f1f; --surface-dim: #171717; --surface-high: #2a2a2a;
+  --on-surface: #e6e6e6; --on-surface-variant: rgba(255,255,255,0.62); --on-surface-low: rgba(255,255,255,0.12); --stroke: rgba(255,255,255,0.14);
+  --accent: #9dd2ff; --accent-bg: #18202c; --positive: #0ebc5f; --positive-bg: #15241c; --warning: #d9b566; --warning-bg: #221f18; --error: #ff6b66; --error-bg: #29191a;
+} }
+[data-theme="dark"] {
+  color-scheme: dark; --surface: #0f0f0f; --surface-bright: #1f1f1f; --surface-dim: #171717; --surface-high: #2a2a2a;
+  --on-surface: #e6e6e6; --on-surface-variant: rgba(255,255,255,0.62); --on-surface-low: rgba(255,255,255,0.12); --stroke: rgba(255,255,255,0.14);
+  --accent: #9dd2ff; --accent-bg: #18202c; --positive: #0ebc5f; --positive-bg: #15241c; --warning: #d9b566; --warning-bg: #221f18; --error: #ff6b66; --error-bg: #29191a;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
+figure { margin: 0; }
+body {
+  margin: 0; background: var(--surface); color: var(--on-surface);
+  font: 400 17px/24px var(--ff-sans); -webkit-font-smoothing: antialiased;
+}
+main.lumi-root {
+  --page-px: 16px;
+  width: 100%; max-width: 680px; margin-inline: auto; padding: 64px var(--page-px) 48px;
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-2xl);
+  container-type: inline-size; container-name: lumi;
+}
+@media (min-width: 560px) {
+  main.lumi-root { --page-px: 24px; padding: 72px var(--page-px) 56px; }
+}
+main.lumi-root > section { width: 100%; }
+main.lumi-root > :not(.pan-container), .lumi-card > *, .item > * { min-width: 0; max-width: 100%; }
+h1 { font-size: 28px; line-height: 36px; font-weight: 350; font-variation-settings: "wght" 350, "ROND" 20; margin: 0 0 8px; text-wrap: balance; }
+.intro { font-size: 16px; line-height: 23px; color: var(--on-surface-variant); margin: 0; }
+h2 { font-size: 22px; line-height: 28px; font-weight: 380; font-variation-settings: "wght" 380, "ROND" 20; margin: 0 0 12px; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 24px; font-weight: 470; margin: 0 0 4px; }
+p, ul, ol { margin: 0 0 12px; }
+p:last-child, ul:last-child, ol:last-child { margin-bottom: 0; }
+li { margin: 0 0 6px; font-size: 15px; line-height: 22px; }
+strong, b { font-weight: 540; font-variation-settings: "wght" 540; }
+.tnum { font-variant-numeric: tabular-nums; }
+code {
+  font-family: var(--ff-mono); font-size: 13px; line-height: 19px;
+  background: var(--surface-dim); padding: 1px 5px; border-radius: 6px;
+}
+pre {
+  margin: 8px 0 0; padding: 12px 14px; border-radius: var(--r-sub);
+  background: var(--surface-dim); overflow-x: auto;
+  font: 400 13px/19px var(--ff-mono); color: var(--on-surface);
+}
+a {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: currentColor;
+  text-decoration-thickness: 0.08em;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 0.23em;
+}
+summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lumi-card {
+  width: 100%; margin: 0;
+  background: var(--surface-bright); border-radius: var(--r-card); padding: var(--sp-2xl);
+  display: flex; flex-direction: column; gap: var(--sp-xl);
+}
+@container lumi (max-width: 420px) {
+  .lumi-card { border-radius: 28px; padding: 20px 16px; gap: 16px; }
+}
+.facts { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@container lumi (max-width: 520px) { .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.fact { background: var(--surface-bright); border-radius: var(--r-l); padding: 14px 16px; min-width: 0; overflow-wrap: anywhere; }
+.fact b { display: block; font-size: 22px; line-height: 28px; font-weight: 340; font-variation-settings: "wght" 340, "ROND" 100; font-variant-numeric: tabular-nums; }
+.fact span { font-size: 13px; line-height: 17px; color: var(--on-surface-variant); }
+.dual { width: 100%; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@container lumi (max-width: 460px) { .dual { grid-template-columns: 1fr; } }
+.dual > div { background: var(--surface-bright); border-radius: var(--r-l); padding: 16px 18px; min-width: 0; overflow-wrap: anywhere; }
+.dual > div > .tag:first-child { margin-inline-start: -10px; margin-bottom: 8px; }
+.dual p { font-size: 14px; line-height: 20px; margin-bottom: 6px; }
+.tag {
+  display: inline-flex; align-items: center; gap: 4px; width: fit-content;
+  font-size: 13px; line-height: 17px; font-weight: 540;
+  padding: 2px 10px; border-radius: var(--r-pill); background: var(--surface-dim); color: var(--on-surface);
+}
+.tag--pos { background: var(--positive-bg); color: var(--positive); }
+.tag--warn { background: var(--warning-bg); color: var(--warning); }
+.callout {
+  width: 100%; margin: 0;
+  background: var(--warning-bg); border-radius: var(--r-well); padding: 14px 16px;
+  font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 4px;
+}
+.callout-title { font-size: 14px; line-height: 20px; font-weight: 540; color: var(--warning); }
+.pan-container {
+  overflow-x: auto; -webkit-overflow-scrolling: touch;
+  margin-inline-start: 0; margin-inline-end: calc(-1 * var(--page-px));
+  width: calc(100% + var(--page-px)); max-width: calc(100% + var(--page-px));
+}
+table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 20px; }
+th, td { text-align: left; padding: 9px 10px; vertical-align: top; }
+th:first-child, td:first-child { padding-inline-start: 0; }
+th:last-child, td:last-child { padding-inline-end: var(--page-px); }
+th { font-size: 13px; font-weight: 540; color: var(--on-surface-variant); border-bottom: 1px solid var(--stroke); }
+td { border-top: 1px solid var(--on-surface-low); }
+tbody tr:first-child td { border-top: 0; }
+td:first-child { font-weight: 540; white-space: nowrap; }
+td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@container lumi (max-width: 460px) {
+  th:first-child, td:first-child { position: sticky; inset-inline-start: 0; background: var(--surface); }
+}
+.steps { list-style: none; padding: 0; counter-reset: step; display: flex; flex-direction: column; gap: 10px; }
+.steps li { display: flex; gap: 12px; align-items: flex-start; margin: 0; counter-increment: step; font-size: 15px; line-height: 22px; }
+.steps li::before {
+  content: counter(step); flex-shrink: 0; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--surface-dim); font-size: 13px; font-weight: 540;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.check { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; }
+.check li { display: flex; align-items: flex-start; gap: 10px; padding: 9px 0; margin: 0; font-size: 14px; line-height: 20px; }
+.check li + li { border-top: 1px solid var(--on-surface-low); }
+.check-box { width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; flex-shrink: 0; border: 1.5px solid var(--stroke); }
+details.lumi-fold { border-top: 1px solid var(--on-surface-low); }
+details.lumi-fold:first-child { border-top: 0; }
+details.lumi-fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; min-height: 44px; padding: 8px 0; font-size: 15px; font-weight: 540;
+}
+details.lumi-fold > summary::-webkit-details-marker { display: none; }
+details.lumi-fold .chev { color: var(--on-surface-variant); transition: transform 150ms var(--ease); flex-shrink: 0; }
+details.lumi-fold[open] > summary .chev { transform: rotate(180deg); }
+details.lumi-fold > .fold-body { padding: 4px 0 14px; font-size: 14px; line-height: 20px; }
+.sources { padding-left: 20px; font-size: 13px; line-height: 19px; color: var(--on-surface-variant); }
+.sources li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<main class="lumi-root">
+
+  <header>
+    <h1>YT8531H-CA LED 与寄存器配置指南</h1>
+    <p class="intro">面向 <code>halo-a311d</code>（MAIN_V1.2）底板，并作为后续改板 / 换灯 / 配置 LED 的可复用技术路径。依据 Motorcomm Datasheet v1.00、官方 Reference Design V1.3 与仓库现有 DTS / 补丁编写。</p>
+  </header>
+
+  <section aria-label="关键参数">
+    <div class="facts">
+      <div class="fact"><b class="tnum">0x01</b><span>PHYAD[2:0]（R79 上拉）</span></div>
+      <div class="fact"><b class="tnum">1.8 V</b><span>ETH_VDDIO（LDO 2'b10）</span></div>
+      <div class="fact"><b class="tnum">0x2600</b><span>LED1 黄灯（Act 闪烁）</span></div>
+      <div class="fact"><b class="tnum">0x0070</b><span>LED2 绿灯（全速率常亮）</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>可复用技术路径：画板 → 上电 → 寄存器</h2>
+    <p>后续任何基于 YT8531(D)H / C / P 的底板设计或 LED 调整，按以下 6 步顺序推导，<strong>先定硬件 strapping，再定软件寄存器</strong>；不要反过来用寄存器去弥补硬件极性错误。</p>
+
+    <div class="pan-container">
+      <table>
+        <thead>
+          <tr><th>步骤</th><th>决策输入</th><th>查证依据</th><th>输出 / 本板结果</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1. 供电域</td><td><code>CFG_EXT</code>、<code>CFG_LDO[1:0]</code> 上下拉</td><td>Datasheet Pin 32/33/34 + Table 12；<code>EXT_0xA001[6:5:4]</code></td><td><code>CFG_EXT=0</code> + <code>2'b10</code> → 内部 LDO 1.8 V 从 U19.28 输出；上拉须接 DVDD33（本板 <code>VCC3.3V</code>）</td></tr>
+          <tr><td>2. PHY 地址</td><td><code>PHYAD[2:0]</code>（22/27/26，内部 PD）</td><td>Datasheet Table 1、§5.2；<code>EXT_0xA005 bit6</code></td><td><code>R79</code>(4.7k↑<code>ETH_VDDIO</code>) → <code>001</code> = 地址 1；<code>En_phyaddr0</code> 默认 1（同时响应地址 0）</td></tr>
+          <tr><td>3. LED 极性</td><td><code>LED0/1/2</code> strapping + RJ45 灯共阴/共阳</td><td><strong>Reference Design V1.3 图纸注释</strong>（Datasheet 无极性位）</td><td>下拉 = 高有效 ↔ 共阴；上拉 = 低有效 ↔ 共阳；本板黄灯高有效、绿灯低有效，均匹配</td></tr>
+          <tr><td>4. RGMII 延时</td><td><code>RXDLY</code>(25, 内部 PU)、<code>TXDLY</code>(24, 内部 PD) 上下拉</td><td>Datasheet Table 1；<code>EXT_0xA003[13:10]/[7:4]/[3:0]</code></td><td><code>R72</code>/<code>R78</code> 上拉 → PHY 双向延时已开；DTS <code>phy-mode="rgmii-id"</code>，MAC 侧不加延时</td></tr>
+          <tr><td>5. 复位时序</td><td><code>RESET_N</code>(12, I/PU) 外部上拉 + 驱动源</td><td>Datasheet §5.1 + Table 11（T1/T2 ≥10 ms）</td><td><code>GPIOZ_15</code> → <code>R51</code> → <code>RESET_N</code> + <code>R49</code> 4.7k↑；DT <code>20000/80000 µs</code></td></tr>
+          <tr><td>6. LED 语义</td><td>目标灯效（速率 / 活动 / 双工）</td><td>Datasheet Table 23~27；本仓库内核补丁</td><td>经 <code>0x1E/0x1F</code> 写 <code>EXT_0xA00D=0x2600</code>、<code>EXT_0xA00E=0x0070</code>；上板验证</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3 style="margin-top:20px;">第 3 步决策矩阵：strapping 与 RJ45 灯接法</h3>
+    <p style="font-size:14px;color:var(--on-surface-variant);">原厂规则（V1.3 图纸注释）：<code>"if the LED pin is pulled high, it will be an active low output. And if the LED pin is pulled low, it will be an active high output."</code>；上拉电阻接 <code>DVDD33</code>。</p>
+    <div class="pan-container">
+      <table>
+        <thead>
+          <tr><th>LED 引脚 strapping</th><th>输出极性</th><th>匹配的 RJ45 灯接法</th><th>本板实例</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>4.7 kΩ 下拉至 GND</td><td>高有效（Active-High）</td><td>共阴：<code>LEDx → R → LED+</code>，<code>LED- → GND</code></td><td><code>U19.33</code> + <code>R74↓</code> + <code>R22</code>(510Ω) → <code>RJ1.14(Y+)</code> 黄灯</td></tr>
+          <tr><td>4.7 kΩ 上拉至 DVDD33</td><td>低有效（Active-Low）</td><td>共阳：<code>LEDx → R → LED-</code>，<code>LED+ → 3.3V</code></td><td><code>U19.34</code> + <code>R73↑</code> + <code>R32</code>(510Ω) → <code>RJ1.12(G-)</code> 绿灯</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:13px;color:var(--on-surface-variant);margin-top:8px;">限流电阻：原厂 V1.3 示例 330 Ω，本板 510 Ω 电流更保守、安全（亮度略低）。</p>
+
+    <div class="callout" style="margin-top:16px;">
+      <div class="callout-title">画板红线（改动前必读）</div>
+      <div>
+        <p style="margin-bottom:4px;"><strong>① <code>R73</code>/<code>R74</code> 同时是 <code>CFG_LDO1/0</code> 与 LED 极性 strap</strong>：改动上下拉方向会同时翻转 LED 极性<em>并</em>改变 <code>ETH_VDDIO</code> 电压域，必须与 MAC 侧 RGMII 电平一并重新设计。</p>
+        <p style="margin-bottom:0;"><strong>② 灯线对调 ≠ 互换寄存器值</strong>：若只把 RJ1 黄/绿灯线对调而 strapping 不变，<code>U19.33</code>（高有效）会去驱动共阳绿灯、<code>U19.34</code>（低有效）会去驱动共阴黄灯，两灯反相；<code>LEDx_CFG</code> 没有极性位，互换 <code>0xA00D</code>/<code>0xA00E</code> 救不了。若只想换「哪盏灯显示什么」，保持硬件不动、直接调寄存器值即可。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>扩展寄存器访问协议</h2>
+    <ol class="steps">
+      <li><div><strong>写偏移地址</strong>：向标准 MII 寄存器 <code>0x1E</code>（Extended Register's Address Offset，Table 50）写入目标 EXT 偏移地址，如 <code>0xA00D</code>。</div></li>
+      <li><div><strong>读或写数据</strong>：对标准 MII 寄存器 <code>0x1F</code>（Extended Register's Data，Table 51）执行读或写操作，即访问该扩展寄存器 16 位值。</div></li>
+    </ol>
+<pre>/* C 语言（Linux / U-Boot 驱动）典型序列 */
+phy_write(phydev, 0x1E, 0xA00D);   /* 选中 EXT_0xA00D (LED1_CFG) */
+val = phy_read(phydev, 0x1F);      /* 读取当前 16 位值 */
+phy_write(phydev, 0x1F, 0x2600);   /* 写入新值（内核推荐 ytphy_write_ext_with_lock） */</pre>
+  </section>
+
+  <section>
+    <h2>本底板 LED 硬件极性与寄存器位域</h2>
+    <div class="dual">
+      <div>
+        <span class="tag">LED1 / CFG_LDO0 · U19.33</span>
+        <p><strong>strapping</strong>：<code>R74</code>（4.7 kΩ）下拉至 <code>GND</code> → <code>CFG_LDO0 = 0</code>。</p>
+        <p><strong>输出极性</strong>：依 V1.3 规则为<strong>高有效（Active-High）</strong>。经 <code>R22</code>（510 Ω）接 <code>RJ1.14 (Y+)</code>，<code>Y-</code> 接地（<strong>黄灯</strong>）。</p>
+      </div>
+      <div>
+        <span class="tag">LED2 / CFG_LDO1 · U19.34</span>
+        <p><strong>strapping</strong>：<code>R73</code>（4.7 kΩ）上拉至 <code>VCC3.3V</code> → <code>CFG_LDO1 = 1</code>。</p>
+        <p><strong>输出极性</strong>：依 V1.3 规则为<strong>低有效（Active-Low）</strong>。经 <code>R32</code>（510 Ω）接 <code>RJ1.12 (G-)</code>，<code>G+</code> 接 3.3 V（<strong>绿灯</strong>）。</p>
+      </div>
+    </div>
+
+    <div class="pan-container" style="margin-top:16px;">
+      <table>
+        <thead>
+          <tr>
+            <th>位域（0xA00C/D/E）</th>
+            <th>符号</th>
+            <th>手册原文功能（Table 24–26）</th>
+            <th>默认 / 0x2600 / 0x0070</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td class="num">15:14</td><td><code>Reserved</code></td><td>手册标 Reserved（RW，默认 <code>2'b00</code>），未定义功能</td><td>00 / 0 / 0</td></tr>
+          <tr><td class="num">13</td><td><code>Led_act_blk_ind</code></td><td>1 = 流量存在时不论原状态 ON/OFF 均闪烁</td><td>0 / <strong>1</strong> / 0</td></tr>
+          <tr><td class="num">12</td><td><code>Led_fdx_on_en</code></td><td>1 = 全双工 Link Up 常亮</td><td>0 / 0 / 0</td></tr>
+          <tr><td class="num">11</td><td><code>Led_hdx_on_en</code></td><td>1 = 半双工 Link Up 常亮</td><td>0 / 0 / 0</td></tr>
+          <tr><td class="num">10</td><td><code>Led_txact_blk_en</code></td><td>1 = TX 活动按 Mode2 闪烁</td><td>1 / <strong>1</strong> / 0</td></tr>
+          <tr><td class="num">9</td><td><code>Led_rxact_blk_en</code></td><td>1 = RX 活动按 Mode2 闪烁</td><td>1 / <strong>1</strong> / 0</td></tr>
+          <tr><td class="num">8:7</td><td><code>tx/rxact_on_en</code></td><td>1 = TX/RX 活动时保持 ON ≥10 ms</td><td>0 / 0 / 0</td></tr>
+          <tr><td class="num">6</td><td><code>Led_gt_on_en</code></td><td>1 = 1000 Mbps Link Up 常亮</td><td>L2=1 / 0 / <strong>1</strong></td></tr>
+          <tr><td class="num">5</td><td><code>Led_ht_on_en</code></td><td>1 = 100 Mbps Link Up 常亮</td><td>L1=1 / 0 / <strong>1</strong></td></tr>
+          <tr><td class="num">4</td><td><code>Led_bt_on_en</code></td><td>1 = 10 Mbps Link Up 常亮</td><td>L0=1 / 0 / <strong>1</strong></td></tr>
+          <tr><td class="num">3:0</td><td><code>col/gt/ht/bt_blk</code></td><td>碰撞或指定速率下持续闪烁</td><td>0 / 0 / 0</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:13px;color:var(--on-surface-variant);margin-top:8px;">辅助寄存器：<code>EXT_0xA00B (LED_GENERAL_CFG)</code> 含冲突闪烁选择 <code>bit15 Col_blk_sel</code> 及强制模式使能 <code>bit8/5/2 Led_2/1/0_force_en</code>（须配合 <code>bit7:6 / bit4:3 / bit1:0 Led_*_force_mode</code> 选择 OFF/ON/Mode1/Mode2 闪烁）；<code>EXT_0xA00F (LED_BLINK_CFG)</code> 控占空比 <code>bit[6:4]</code>（默认 50%）与闪烁频率 <code>Freq_sel_2 bit[3:2]</code>（默认 <code>01</code> = <strong>4 Hz</strong>）、<code>Freq_sel_1 bit[1:0]</code>（默认 <code>10</code> = 8 Hz）。</p>
+  </section>
+
+  <section>
+    <h2>常用 LED 配置预设</h2>
+    <div class="pan-container">
+      <table>
+        <thead>
+          <tr>
+            <th>方案</th>
+            <th>EXT_0xA00D（黄灯）</th>
+            <th>EXT_0xA00E（绿灯）</th>
+            <th>效果说明</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>仓库当前</td>
+            <td class="num"><code>0x2600</code></td>
+            <td class="num"><code>0x0070</code></td>
+            <td>绿灯任意速率 Link 常亮；黄灯独立收发闪烁（4 Hz）</td>
+          </tr>
+          <tr>
+            <td>预设 A</td>
+            <td class="num"><code>0x0040</code></td>
+            <td class="num"><code>0x0670</code></td>
+            <td>绿灯任意速率 Link 常亮 + 活动闪烁；黄灯 1000 M 指示</td>
+          </tr>
+          <tr>
+            <td>预设 B</td>
+            <td class="num"><code>0x0630</code></td>
+            <td class="num"><code>0x0040</code></td>
+            <td>绿灯 1000 M 常亮；黄灯 10/100 M 常亮 + 活动闪烁</td>
+          </tr>
+          <tr>
+            <td>预设 C</td>
+            <td class="num"><code>0x2600</code></td>
+            <td class="num"><code>0x1800</code></td>
+            <td>绿灯全双工/半双工 Link 常亮；黄灯独立收发闪烁</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="font-size:13px;color:var(--on-surface-variant);margin-top:8px;">以上预设仅改变「哪盏灯显示什么」，前提是与 LED 极性匹配的硬件接线不变。</p>
+  </section>
+
+  <section>
+    <h2>关键非 LED 寄存器与复位时序</h2>
+    <div class="pan-container">
+      <table>
+        <thead>
+          <tr>
+            <th>寄存器</th>
+            <th>关键位域</th>
+            <th>本底板作用与核对要点</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>EXT_0xA001</code><br><span style="font-weight:400;font-size:13px;color:var(--on-surface-variant);">Chip_Config</span></td>
+            <td><code>bit8 Rxc_dly_en</code><br><code>bit6 En_ldo</code><br><code>bit[5:4] Cfg_ldo</code></td>
+            <td>上电采样后 <code>Rxc_dly_en=1</code>（<code>R72</code> 上拉），<code>En_ldo=1</code>，<code>Cfg_ldo=2'b10</code>（内部 1.8 V 输出至 <code>ETH_VDDIO</code>）</td>
+          </tr>
+          <tr>
+            <td><code>EXT_0xA003</code><br><span style="font-weight:400;font-size:13px;color:var(--on-surface-variant);">RGMII_Config1</span></td>
+            <td><code>bit[13:10] Rx_delay_sel</code><br><code>bit[3:0] Tx_delay_sel</code><br><code>bit[7:4] Tx_delay_sel_fe</code></td>
+            <td>约 150 ps/步；本板 <code>R72/R78</code> 已硬件开启延时（<code>TXDLY</code> strap 映射到本寄存器 TX 延迟选择），DTS 用 <code>rgmii-id</code> 即可，无需叠加额外 delay</td>
+          </tr>
+          <tr>
+            <td><code>EXT_0xA005</code><br><span style="font-weight:400;font-size:13px;color:var(--on-surface-variant);">MDIO_Cfg</span></td>
+            <td><code>bit6 En_phyaddr0</code><br><code>bit5 En_bdcst_addr</code></td>
+            <td>默认 <code>En_phyaddr0=1</code>（同时响应地址 0 与 strap 地址 1）。若总线上挂多颗 PHY，需清零 <code>bit6</code></td>
+          </tr>
+          <tr>
+            <td><code>MII 0x00</code><br><span style="font-weight:400;font-size:13px;color:var(--on-surface-variant);">BMCR</span></td>
+            <td><code>bit15 Reset</code>（SC）<br><code>bit12 Autoneg_En</code></td>
+            <td>写 1 触发软复位并自清零；硬件 <code>RESET_N</code>（<code>GPIOZ_15</code>）按手册 Table 11：T1「所有电源稳定 → 释放为高」≥10 ms、T2「低电平保持」≥10 ms，释放时重新锁存 strap；DT 取 <code>20000 / 80000 µs</code> 留 2× 余量</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>配置落地与实操命令</h2>
+    <div class="lumi-card">
+      <details class="lumi-fold" open>
+        <summary><span>1. 运行时 phytool / mdio 读写命令（PHY 地址 = 1）</span><span class="chev">▾</span></summary>
+        <div class="fold-body">
+          <p><code>eth0</code> 上通过 <code>phytool</code> 读写扩展寄存器（先写 <code>0x1E</code>，再读/写 <code>0x1F</code>）：</p>
+<pre># 读取 LED1_CFG (0xA00D)
+phytool write eth0/1/0x1e 0xa00d &amp;&amp; phytool read eth0/1/0x1f
+
+# 写入预设 A（绿灯 0x0670 任意 Link+Act，黄灯 0x0040 1000M）
+phytool write eth0/1/0x1e 0xa00d &amp;&amp; phytool write eth0/1/0x1f 0x0040
+phytool write eth0/1/0x1e 0xa00e &amp;&amp; phytool write eth0/1/0x1f 0x0670
+
+# 读回 RGMII/MDIO 关键状态
+phytool write eth0/1/0x1e 0xa001 &amp;&amp; phytool read eth0/1/0x1f
+phytool write eth0/1/0x1e 0xa003 &amp;&amp; phytool read eth0/1/0x1f</pre>
+        </div>
+      </details>
+
+      <details class="lumi-fold">
+        <summary><span>2. 内核补丁与 Device Tree 推荐写法</span><span class="chev">▾</span></summary>
+        <div class="fold-body">
+          <p>当前仓库已通过 <code>0001-net-phy-motorcomm-backport-YT8531-LED-support.patch</code> 在 <code>config_init()</code> 中加载 DT 属性，硬件复位脚已补齐：</p>
+<pre>&amp;ext_mdio {
+	external_phy: ethernet-phy@1 {
+		reg = &lt;1&gt;;
+		max-speed = &lt;1000&gt;;
+		reset-gpios = &lt;&amp;gpio GPIOZ_15 GPIO_ACTIVE_LOW&gt;;
+		reset-assert-us = &lt;20000&gt;;
+		reset-deassert-us = &lt;80000&gt;;
+		motorcomm,led1-config = &lt;0x2600&gt;;
+		motorcomm,led2-config = &lt;0x0070&gt;;
+	};
+};</pre>
+          <p style="margin-top:8px;">U-Boot 阶段一般无需修改 LED，默认按 100M/1000M 出厂态指示即可；若需在 U-Boot 下统一灯效，在 <code>board_init()</code> 或 PHY 初始化回调中按 <code>0x1E/0x1F</code> 序列写入。</p>
+        </div>
+      </details>
+
+      <details class="lumi-fold">
+        <summary><span>3. 上板验证清单</span><span class="chev">▾</span></summary>
+        <div class="fold-body">
+          <ul class="check">
+            <li><span class="check-box"></span><span><strong>断线态</strong>：拔掉网线后黄、绿两灯均应彻底熄灭。</span></li>
+            <li><span class="check-box"></span><span><strong>1000M / 100M 协商</strong>：用 <code>ethtool eth0</code> 确认链路速率，绿灯应常亮（<code>0x0070</code>）。</span></li>
+            <li><span class="check-box"></span><span><strong>流量闪烁</strong>：执行 <code>ping -f</code> 或 <code>iperf3</code>，黄灯应按 4 Hz 明显闪烁（<code>0x2600</code>）。</span></li>
+            <li><span class="check-box"></span><span><strong>热重启与复位</strong>：连续 <code>reboot</code> 3 次，确认 PHYAD=1 正常探测且 <code>EXT_0xA001</code> <code>Cfg_ldo=2'b10</code>。</span></li>
+          </ul>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section>
+    <div class="callout">
+      <div class="callout-title">避坑提示</div>
+      <div>
+        <p style="margin-bottom:4px;"><strong>切勿改动 <code>R73</code> / <code>R74</code> 上下拉方向</strong>：两者决定 <code>CFG_LDO[1:0]=2'b10</code>（1.8 V <code>ETH_VDDIO</code>）与 LED 自动反相极性，改错会导致 RGMII 电压域跳变。</p>
+        <p style="margin-bottom:4px;"><strong>PHYAD=0 广播</strong>：YT8531 默认同时响应地址 <code>0</code> 与 strap 地址 <code>1</code>；单 PHY 板卡无影响，若后续扩展双 PHY 必须清零 <code>EXT_0xA005 bit6</code>。</p>
+        <p style="margin-bottom:0;"><strong>限流电阻与灯色差异</strong>：本板 <code>R22/R32 = 510Ω</code>（较原厂 V1.3 的 <code>330Ω</code> 电流更小、安全但略暗）；若后续改板对调黄/绿灯接线，<strong>必须同时对调对应 LED 引脚的 strapping 上下拉</strong>（并复核 <code>CFG_LDO</code> 电压域），仅互换 <code>0xA00D</code>/<code>0xA00E</code> 无法修正极性。</p>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li>Motorcomm <code>YT8531(D)H / YT8531(D)C / YT8531P Datasheet v1.00</code>（本地手册：Table 1 / 11 / 12 / 15 / 17 / 23~27，§5.1 / 5.2）</li>
+      <li><a href="https://www.compel.ru/item-pdf/2f5807cbcdadc6e7ab27fe383ce6022d/pn/motorcom~yt8531h-ca.pdf" target="_blank" rel="noopener noreferrer">Motorcomm YT8531(D)(P) Reference Design V1.3</a>（LED 极性图纸注释、限流示例）</li>
+      <li><a href="https://github.com/iorca/halo-a311d/blob/main/patch/apply/meson64-6.18/0001-net-phy-motorcomm-backport-YT8531-LED-support.patch" target="_blank" rel="noopener noreferrer">halo-a311d: YT8531 LED 回补补丁</a></li>
+      <li>MAIN_V1.2 网表 <code>netlist.json</code>（U19 / RJ1 / R22 / R32 / R69 / R73 / R74 / R72 / R78 / R79 实测 BOM）</li>
+    </ol>
+  </section>
+
+</main>
+</body>
+</html>
