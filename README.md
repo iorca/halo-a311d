@@ -921,20 +921,14 @@ FIP 落在 **sector 1（512B 偏移）**，正是 U-Boot 文档要求的 SD/eMMC
 
 ## 文档
 
-> `docs/` 下多数为 **MAIN_V1.0 及更早的历史文档**（已在各文件顶部标注）；
-> **MAIN_V1.2 现行配置以本 README、`dt/*.dts` 与 `scripts/check-gpio-coverage.py`（网表 GPIO 清单）为准**。
+> `docs/` 只保留仍适用的资料；MAIN_V1.2 现行配置以本 README、`dt/*.dts` 与
+> `scripts/check-gpio-coverage.py`（网表 GPIO 清单）为准。
+> V0.3/V1.0 历史文档已于 2026-12-24 删除，需要时从 git 历史（该日期之前的提交）查。
 
 | 文件 | 内容 |
 |---|---|
 | [docs/YT8531H-CA_LED与寄存器配置指南.html](docs/YT8531H-CA_LED与寄存器配置指南.html) | YT8531H-CA 可复用技术路径：画板 strapping 与 LED 极性决策、LED 位域/预设、复位时序、phytool 实操 |
 | [docs/冷切换使用说明.md](docs/冷切换使用说明.md) | PCIe/USB3.0 冷切换：跳线、boot.cmd 链路、gpio 编号推导、排错 |
-| [docs/DTS适配要求.md](docs/DTS适配要求.md) | DTS 适配要求与检查项 |
-| [docs/GPIO_外设对应表.md](docs/GPIO_外设对应表.md) | GPIO 与外设对应关系 |
-| [docs/GPIO_用于DTS适配.md](docs/GPIO_用于DTS适配.md) | DTS 用到的 GPIO 汇总 |
-| [docs/MAIN_V0.3_核验报告.md](docs/MAIN_V0.3_核验报告.md) | 板级核验结果（V0.3 历史记录）|
-| [docs/MAIN_V1.0_变更说明.md](docs/MAIN_V1.0_变更说明.md) | V0.3→V1.0 硬件变化与引脚核验结论（网表实测）|
-| [docs/与厂家DTS比对清单.md](docs/与厂家DTS比对清单.md) | 与厂商 DTS 的差异清单 |
-| [docs/厂商DTS差异清单.md](docs/厂商DTS差异清单.md) | 差异明细 |
+| [docs/串口连接方法.md](docs/串口连接方法.md) | 调试串口 COM22（CH343，115200 8N1）连接与收发注意事项 |
 | `docs/vendor_dts/` | 厂商 DTS 原文（`pro-a311d.dts` 等）|
 | `docs/vim3/` | VIM3 参考 DTS |
-| `docs/power_tree.svg` | 电源树图 |
