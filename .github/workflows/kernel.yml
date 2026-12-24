@@ -225,8 +225,9 @@ jobs:
       - name: Cache apt packages
         uses: actions/cache@v5
         with:
+          # ⚠ 只缓存用户态 ~/.cache。/var/cache/apt 是 root 属主（archives/lock、partial），
+          #   后置保存时 tar 报 Permission denied → 整个缓存保存失败（exit 2）。
           path: |
-            /var/cache/apt
             ~/.cache
           key: apt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.github/workflows/kernel.yml') }}
           restore-keys: apt-${{ runner.os }}-${{ runner.arch }}-
@@ -516,6 +517,8 @@ jobs:
         #
         # 期望值绝不能取自 armbian 打过 patch 的内核树 —— 那样就是「自己跟
         # 自己比」，被污染时照样全绿（这正是 dtb-check 抓不到的原因）。
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -eu
           cd "$GITHUB_WORKSPACE/armbian-build"
@@ -547,11 +550,14 @@ jobs:
           #     branch linux-6.18.y
           #   这里用它的 GitHub 镜像 gregkh/linux 的同名分支，取到的内容一致。
           #   不能用 armbian 那棵树 —— 它已经被 patch 改过了。
+          # ⚠ 走带 GITHUB_TOKEN 的 API，不用匿名 raw.githubusercontent.com：
+          #   共享 runner IP 被 429 就会让已编完 50 分钟的发布失败。
           REFDIR="$RUNNER_TEMP/upstream-dtsi"
           mkdir -p "$REFDIR"
-          BASE="https://raw.githubusercontent.com/gregkh/linux/linux-6.18.y/arch/arm64/boot/dts/amlogic"
+          API="repos/gregkh/linux/contents/arch/arm64/boot/dts/amlogic"
           for f in meson-g12b-a311d.dtsi meson-g12b-khadas-vim3.dtsi; do
-              curl -fsSL --retry 3 --max-time 60 "$BASE/$f" -o "$REFDIR/$f" || {
+              gh api "$API/$f?ref=linux-6.18.y" \
+                  -H "Accept: application/vnd.github.raw" > "$REFDIR/$f" || {
                   echo "::error::取不到上游参考 $f"
                   exit 1
               }
@@ -576,6 +582,20 @@ jobs:
               exit 1
           fi
           echo ">>> 产物 OPP 表与上游一致（$TARGET_KIND）"
+
+      - name: Fix cache permissions
+        # actions/cache 后置保存在 job 结束后由 runner 用户 tar 缓存目录。
+        # 内核构建会在 cache/sources/.../linux-kernel-worktree 留下 root 属主文件
+        # （如 usr/initramfs_data.cpio），tar 读不了 → "Permission denied" → exit 2，
+        # 整个 sources 缓存永远存不进去（恢复到的只是 193B 空包）。
+        # 构建结束后统一把属主改回 runner 用户，让后置保存能成功。
+        if: always()
+        run: |
+          set -eu
+          if [ -d armbian-build/cache/sources ]; then
+            sudo chown -R "$(id -u):$(id -g)" armbian-build/cache/sources
+            echo "cache/sources 属主已改回 $(id -un)"
+          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v5
@@ -696,7 +716,7 @@ jobs:
                "$GITHUB_WORKSPACE/config/boards/halo-a311d.conf" 2>/dev/null; then
             UBOOT_KIND="**主线 u-boot** (gxlimg 重打包厂商 FIP, v2026.04)"
           else
-            UBOOT_KIND="LibreELEC khadas-vim3 FIP (含厂商原版 u-boot)"
+            UBOOT_KIND="LibreELEC khadas-vim3 FIP 散件 + 主线 u-boot v2026.04"
           fi
           echo ">>> u-boot 来源: $UBOOT_KIND"
 

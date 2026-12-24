@@ -9,8 +9,8 @@
 
 | 分支 | u-boot 来源 | Release 后缀 |
 |---|---|---|
-| `main` | LibreELEC khadas-vim3 FIP（含厂商原版 u-boot） | `-libreelec` |
-| `gxlimg-full-mainline-uboot` | gxlimg 重打包厂商 FIP（主线 u-boot） | `-mainline` |
+| `main` | LibreELEC khadas-vim3 FIP 散件 + 主线 u-boot v2026.04（bl33） | `-libreelec` |
+| `gxlimg-full-mainline-uboot` | 本板厂商完整 FIP + 主线 u-boot v2026.04（gxlimg 重打包 bl33） | `-mainline` |
 
 共享的部分（板级 DTS、CI 护栏脚本、禁用 patch、workflow）一旦只改一边，
 就会**静默漂移**：CI 照样全绿，但两条线的产物行为不一致。
