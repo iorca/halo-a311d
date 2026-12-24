@@ -170,7 +170,7 @@
 	/* pwm_AO_cd(D) 已被 vddcpu_b 占用；此路用 pwm_AO_ab(A)/GPIOAO_11 → Q11 → CN7 */
 	fan_pwm: fan-pwm {
 		compatible = "pwm-fan";
-		pwms = <&pwm_AO_ab 0 1250 0>;
+		pwms = <&pwm_AO_ab 0 40000 0>;
 	};
 
 	hdmi-connector {
@@ -256,6 +256,11 @@
 	external_phy: ethernet-phy@1 {
 		reg = <1>;
 		max-speed = <1000>;
+
+		/* RGMII_RST# = GPIOZ_15 OD3.3V，低有效复位 PHY */
+		reset-gpios = <&gpio GPIOZ_15 GPIO_ACTIVE_LOW>;
+		reset-assert-us = <20000>;
+		reset-deassert-us = <80000>;
 
 		/* RGMII_INT: GPIOZ_14，低有效 → 下降沿 */
 		interrupt-parent = <&gpio_intc>;
