@@ -68,7 +68,7 @@ REQUIRED = [
     ("运行灯 LED3", "GPIOAO_10", "both",
      [r"gpios\s*=\s*<&gpio_ao\s+GPIOAO_10\s+GPIO_ACTIVE_HIGH>"]),
     ("风扇 PWM", "GPIOAO_11", "both",
-     [r"pwms\s*=\s*<&pwm_AO_ab\s+0\s+40000\s+0>"]),
+     [r"pwms\s*=\s*<&pwm_AO_ab\s+0\s+40000\s+PWM_POLARITY_INVERTED>"]),
     ("PHY 中断 RGMII_INT", "GPIOZ_14", "both",
      [r"IRQID_GPIOZ_14"]),
     ("PHY 复位 RGMII_RST#", "GPIOZ_15", "both",

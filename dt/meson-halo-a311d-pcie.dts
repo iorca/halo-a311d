@@ -5,6 +5,7 @@
 
 #include <dt-bindings/gpio/meson-g12a-gpio.h>
 #include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pwm/pwm.h>
 #include <dt-bindings/leds/common.h>
 #include <dt-bindings/input/linux-event-codes.h>
 #include <dt-bindings/interrupt-controller/irq.h>
@@ -25,6 +26,12 @@
 
 	chosen {
 		stdout-path = "serial0:115200n8";
+	};
+
+	/* 核心板实贴 4GB LPDDR4X（2x16Gb）；size 必须两格 32 位写：0x1_0000_0000 */
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x0 0x1 0x0>;
 	};
 
 	/* 大核 A73 供电：MP8756GD，pwm_ab 通道 A */
@@ -167,10 +174,12 @@
 		pwms = <&pwm_ef 0 30518 0>; /* PWM_E at 32.768KHz */
 	};
 
-	/* pwm_AO_cd(D) 已被 vddcpu_b 占用；此路用 pwm_AO_ab(A)/GPIOAO_11 → Q11 → CN7 */
+	/* pwm_AO_cd(D) 已被 vddcpu_b 占用；此路用 pwm_AO_ab(A)/GPIOAO_11 → Q11 → CN7。
+	 * 底板 Q11(NMOS 低边) + R125(100k 上拉) 把占空比反相：PWM 高 → Q11 通 → PWM_OUT 0V。
+	 * 所以这里必须 PWM_POLARITY_INVERTED，pwm-fan 的 pwm1=255(默认 MAX_PWM) 才是满速、0 才停转。 */
 	fan_pwm: fan-pwm {
 		compatible = "pwm-fan";
-		pwms = <&pwm_AO_ab 0 40000 0>;
+		pwms = <&pwm_AO_ab 0 40000 PWM_POLARITY_INVERTED>;
 	};
 
 	hdmi-connector {
@@ -272,12 +281,14 @@
 	};
 };
 
-/* SPI_B 控制器 = SPI1，GPIOH_4~7 */
-/* SS0 是独立 pinctrl 组，需单独列出 */
+/* SPI_B 控制器 = SPI1，GPIOH_4~7（MOSI/MISO/CLK）。
+ * CS 用 cs-gpios：spi-meson-spicc 驱动没有 set_cs/硬件 CS 控制，CS 只能由 spi-core 的
+ * cs-gpiod 翻转。GPIOH_6 被 gpiod 申请时 pinctrl 会把该脚 mux 切回 GPIO(func 0)，
+ * 所以不要再声明 spicc1_ss0_pins（SPI1_SS0 功能），否则声明与实际用法自相矛盾。 */
 &spicc1 {
 	status = "okay";
 
-	pinctrl-0 = <&spicc1_pins>, <&spicc1_ss0_pins>;
+	pinctrl-0 = <&spicc1_pins>;
 	pinctrl-names = "default";
 
 	num-cs = <1>;
