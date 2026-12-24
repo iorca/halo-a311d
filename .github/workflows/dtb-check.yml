@@ -185,7 +185,7 @@ jobs:
           fi
 
       - name: Verify the two board variants differ only in the FUSB340 choice
-        # 两个变体是**手工维护的复制品**（历史上由 work/mk_pcie_variant.py 生成，
+        # 两个变体是**手工维护的复制品**（早期由一次性脚本生成（脚本已移除），
         # 该脚本已删除 → 现在靠人复制）。
         #
         # 它们应当是同一份板级描述，只差 FUSB340 那侧的选择：

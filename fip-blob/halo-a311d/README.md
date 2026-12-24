@@ -6,7 +6,7 @@
 >   该临时 FIP 会让 gxlimg 重打包报 `BL2 is too small`）。
 > - `main` 分支**不含任何 `fip-blob/*.bin`**（main 用 LibreELEC `amlogic-boot-fip/khadas-vim3` 方案）；
 >   `check-branch-sync.py` 的 `B_ONLY_PREFIXES` 会把 main 侧的厂商 blob 判红。
-> - 11-11~11-12 的 DDR 频率试验记录见 `docs/外设验证TODO清单.md` 第 10 节（历史资料）。
+> - 11-11~11-12 的 DDR 频率试验记录为历史资料（原 TODO 清单已随 2026-12-24 文档清理删除，可查 git 历史）。
 
 ## ✅ 当前已有：`fip-vendor-mainline-uboot.bin`（1,522,032 B）
 
