@@ -99,8 +99,8 @@ fi
 #
 # GPIOA_2 = FUSB340 SEL. The board carries footprints for BOTH a pull-up and a
 # pull-down; the level is decided by WHICH RESISTOR IS POPULATED:
-#     pull-down populated -> SEL = 0 -> USB3.0  (default, R85/R87 4.7k)
-#     pull-up   populated -> SEL = 1 -> PCIe
+#     pull-down populated -> SEL = 0 -> USB3.0  (default, R84 4.7k pull-down)
+#     pull-up   populated -> SEL = 1 -> PCIe    (R82 4.7k pull-up, not populated)
 #
 # So SEL is a HARDWARE STRAP and u-boot only READS it. Nothing here drives the
 # pin, and the kernel dtb deliberately declares an input hog (no output-low /

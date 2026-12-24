@@ -528,7 +528,7 @@ GPIOA_2 → CN2-36 → R75(0Ω) → PCIE_EN → U22(FUSB340).6
 | Low | **High** | TX2/RX2 → **SW2 = PCIe** |
 
 **结论：GPIOA_2 = 完整的 PCIe↔USB3.0 运行时切换脚，硬件完全支持，无需改板。**
-- `GPIOA_2 = LOW` → USB3.0（默认，因 R85/R87 4.7k 下拉）
+- `GPIOA_2 = LOW` → USB3.0（默认，因 R84 4.7k 下拉；V1.0 为 R76）
 - `GPIOA_2 = HIGH` → PCIe
 - OE 恒接地 → 开关永不禁用，TX/RX 不会进 Hi-Z（除非上电前 SEL 悬空）
 
