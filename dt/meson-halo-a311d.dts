@@ -474,6 +474,13 @@
 	pinctrl-names = "default";
 };
 
+/* NPU (VeriSilicon VIPNano-QI) —— etnaviv 驱动，5 TOPS INT8。
+ * 上游 meson-g12-common.dtsi 的 npu@ff100000 默认 status = "disabled"，
+ * g12b.dtsi 只补 power-domains；这里显式启用（VIM3 参考 DTS 同样写法）。 */
+&npu {
+	status = "okay";
+};
+
 &saradc {
 	status = "disabled";
 };
