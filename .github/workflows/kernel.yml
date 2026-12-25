@@ -89,6 +89,14 @@ env:
   FAMILY: meson-g12b
   # ⚠ 必须与 armbian 的 KERNELPATCHDIR 一致：archive/meson64-6.18（BRANCH=current）
   KERNEL_SUBDIR: archive/meson64-6.18
+  # ⚠⚠ 固定 armbian 基线。armbian 于 2026-12-24 b3fc4a8588（bump meson64 kernels）
+  #   把 meson64 的 current 从 6.18 升到 7.3；本仓库 KMM 目录（meson64-6.18）、
+  #   patch/apply/meson64-6.18、dtb-check KVER=6.18、OPP 参考分支 linux-6.18.y
+  #   全部按 6.18 建。漂移后果：deploy 仍写 6.18 目录 → armbian 编 7.3 时不引用
+  #   本板 dts → kernel patches hash 与 armbian 官方 7.3.11 预构建产物一致 →
+  #   直接拉官方 kernel（无 halo dtb）→ Collect artifacts 报「未找到 halo dtb」。
+  #   下游若整体迁到 7.3，再同步改 KERNEL_SUBDIR / deploy KMM / dtb-check / OPP 分支。
+  ARMBIA_BASE_SHA: 58eeb79a4a4b2a14d920306b35c11792d73de4b3
   # ================================================================
   # ⚠⚠ TARGET_KIND = 本次真正要构建的目标，**只在这里算一次**
   #   - 推 tag     → build（必须出镜像，Release 里要带 .img）
@@ -186,6 +194,10 @@ jobs:
           set -eux
           B="$GITHUB_WORKSPACE/armbian-build"
           git clone --depth 1 https://github.com/armbian/build.git "$B"
+          # 切到固定基线（见 env ARMBIA_BASE_SHA 注释）
+          git -C "$B" fetch --depth 1 origin "$ARMBIA_BASE_SHA"
+          git -C "$B" checkout -q --detach FETCH_HEAD
+          git -C "$B" log -1 --oneline
           # 官方排除 /userpatches，要提交注入结果必须去掉
           sed -i 's|^/userpatches$|# /userpatches (CI: injected)|' "$B/.gitignore"
           mkdir -p "$B/userpatches"
