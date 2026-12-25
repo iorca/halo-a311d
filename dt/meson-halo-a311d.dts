@@ -476,9 +476,25 @@
 
 /* NPU (VeriSilicon VIPNano-QI) —— etnaviv 驱动，5 TOPS INT8。
  * 上游 meson-g12-common.dtsi 的 npu@ff100000 默认 status = "disabled"，
- * g12b.dtsi 只补 power-domains；这里显式启用（VIM3 参考 DTS 同样写法）。 */
+ * g12b.dtsi 只补 power-domains；这里显式启用（VIM3 参考 DTS 同样写法）。
+ * #cooling-cells = <2>：thermal core 解析 cooling-device phandle 参数需要
+ * （vivante,gc.yaml 要求 const 2）；etnaviv 在 CONFIG_DRM_ETNAVIV_THERMAL=y 时
+ * 探测阶段调 thermal_of_cooling_device_register() 注册成 cooling device（不是温度传感器）。 */
 &npu {
 	status = "okay";
+	#cooling-cells = <2>;
+};
+
+/* NPU 降频：挂到 ddr_thermal（与上游 GPU mali 同一个 zone / 85°C ddr_passive trip）。
+ * 上游 cooling-maps 里已有 map { trip = <&ddr_passive>; cooling-device = <&mali ...>; }，
+ * 这里按名字追加 map-npu（dtc 合并 cooling-maps 子节点；schema 允许 ^map[-a-zA-Z0-9]*$）。 */
+&ddr_thermal {
+	cooling-maps {
+		map-npu {
+			trip = <&ddr_passive>;
+			cooling-device = <&npu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>;
+		};
+	};
 };
 
 &saradc {
