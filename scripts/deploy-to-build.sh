@@ -82,7 +82,12 @@ echo "✓ config/sources/families/meson-g12b.conf"
 # 所以 BRANCH=current 必须是 **archive/meson64-6.18**，
 #    写成 meson64-current 会让板级 dts被静默忽略
 #    （症状：编译成功、deb 产出，但 linux-dtb 里没有本板 dtb）。
-BRANCH_NAME="${HALO_KERNEL_BRANCH:-current}"
+# ⚠ 取值优先级：HALO_KERNEL_BRANCH（本地显式指定）> BRANCH（CI job 级 env，
+#   kernel.yml 的 BRANCH=edge 会自动进环境）> current（本地手动兜底）。
+#   不读 BRANCH 的话，CI 里 deploy 永远落回 current → dts 注入 meson64-6.18，
+#   而 armbian 编 edge/7.3 → 板级 dts 被静默忽略（「镜像编出来了但里面没有
+#   本板 dtb」那个坑）。
+BRANCH_NAME="${HALO_KERNEL_BRANCH:-${BRANCH:-current}}"
 case "$BRANCH_NAME" in
     current)      KMM="6.18" ;;
     edge)         KMM="7.3"  ;;
@@ -256,4 +261,4 @@ echo "✓ bootscripts/boot-meson64.cmd  (覆盖 armbian boot.cmd，含冷切换)
 echo
 echo "==> 部署完成。编译命令："
 echo "    cd $BUILD_DIR"
-echo "    ./compile.sh kernel BOARD=halo-a311d BRANCH=current"
+echo "    ./compile.sh kernel BOARD=halo-a311d BRANCH=$BRANCH_NAME"

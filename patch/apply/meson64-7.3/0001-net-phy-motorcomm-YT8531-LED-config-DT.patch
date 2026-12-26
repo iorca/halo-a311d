@@ -1,0 +1,91 @@
+diff --git a/drivers/net/phy/motorcomm.c b/drivers/net/phy/motorcomm.c
+index c5a2cda..fd0d2fd 100644
+--- a/drivers/net/phy/motorcomm.c
++++ b/drivers/net/phy/motorcomm.c
+@@ -1827,6 +1827,75 @@ static int yt8521_led_hw_control_get(struct phy_device *phydev, u8 index,
+ 	return 0;
+ }
+ 
++
++ * yt8531_led_config_init() - apply the device tree LED configuration
++ * @phydev: pointer to the PHY device
++ *
++ * Reads the optional "motorcomm,led<N>-config" properties and writes the
++ * corresponding LEDx_CFG register.  A missing property leaves the factory
++ * default of that LED in place.
++ *
++ * The property value is the raw LEDx_CFG bit mask:
++ *   bit13  Led_act_blk_ind  blink on activity regardless of previous state
++ *   bit12  Led_fdx_on_en    solid on when link up and full duplex
++ *   bit11  Led_hdx_on_en    solid on when link up and half duplex
++ *   bit10  Led_txact_blk_en blink on transmit activity
++ *   bit9   Led_rxact_blk_en blink on receive activity
++ *   bit6   Led_gt_on_en     solid on when link up at 1000Mbps
++ *   bit5   Led_ht_on_en     solid on when link up at 100Mbps
++ *   bit4   Led_bt_on_en     solid on when link up at 10Mbps
++ *
++ * These bits describe the wanted behaviour; the PHY evaluates the current
++ * link speed and the TX/RX activity itself, so no further software
++ * involvement is needed once the registers are programmed.
++ *
++ * The LED output pins of the YT8531 are multiplexed with the CFG_*
++ * straps (pin32 = LED0/CFG_EXT, pin33 = LED1/CFG_LDO0,
++ * pin34 = LED2/CFG_LDO1).  The strap is only sampled at power-on, the
++ * pins are driven as LED outputs afterwards and their behaviour is fully
++ * controlled by the LEDx_CFG registers (EXT_0xA00C / 0xA00D / 0xA00E).
++ *
++ * The factory default maps LED0 to the 10Mbps link indicator, LED1 to the
++ * 100Mbps link indicator and LED2 to the 1000Mbps link indicator, each
++ * blinking on TX/RX activity.  A board that wires only two of the three
++ * pins to a connector therefore ends up with the wrong LED lit for the
++ * negotiated speed.
++ *
++ * The registers are written here rather than from the LED class netdev
++ * trigger because of_phy_leds() runs during PHY probe, before the PHY is
++ * attached to a network device, so the netdev trigger cannot hand the
++ * hardware over to the PHY at that point.
++ */
++static int yt8531_led_config_init(struct phy_device *phydev)
++{
++	static const char * const prop_name[YT8521_MAX_LEDS] = {
++		"motorcomm,led0-config",
++		"motorcomm,led1-config",
++		"motorcomm,led2-config",
++	};
++	struct device *dev = &phydev->mdio.dev;
++	u8 i;
++
++	for (i = 0; i < YT8521_MAX_LEDS; i++) {
++		u32 val;
++		int ret;
++
++		if (device_property_read_u32(dev, prop_name[i], &val))
++			continue;
++
++		if (val > 0xffff)
++			return -EINVAL;
++
++		ret = ytphy_write_ext_with_lock(phydev,
++						 YT8521_LED0_CFG_REG + i,
++						 val);
++		if (ret < 0)
++			return ret;
++	}
++
++	return 0;
++}
++
+ static int yt8531_config_init(struct phy_device *phydev)
+ {
+ 	struct device *dev = &phydev->mdio.dev;
+@@ -1860,6 +1929,10 @@ static int yt8531_config_init(struct phy_device *phydev)
+ 	if (ret < 0)
+ 		return ret;
+ 
++	ret = yt8531_led_config_init(phydev);
++	if (ret < 0)
++		return ret;
++
+ 	return 0;
+ }
+ 

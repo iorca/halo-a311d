@@ -10,7 +10,7 @@
 #      ⚠ 官方 .gitignore 第19 行排除 /userpatches（约定为本地覆盖），
 #         要把注入结果提交/使用必须先去掉该行
 #   3. scripts/deploy-to-build.sh 注入板级文件
-#   4. compile.sh kernel BOARD=halo-a311d BRANCH=current
+#   4. compile.sh kernel BOARD=halo-a311d BRANCH=edge
 #
 # 手动触发可改target:
 #   target=kernel    只编内核 deb（默认）
@@ -85,17 +85,19 @@ on:
 
 env:
   BOARD: halo-a311d
-  BRANCH: current
+  BRANCH: edge
   FAMILY: meson-g12b
-  # ⚠ 必须与 armbian 的 KERNELPATCHDIR 一致：archive/meson64-6.18（BRANCH=current）
-  KERNEL_SUBDIR: archive/meson64-6.18
-  # ⚠⚠ 固定 armbian 基线。armbian 于 2026-12-24 b3fc4a8588（bump meson64 kernels）
-  #   把 meson64 的 current 从 6.18 升到 7.3；本仓库 KMM 目录（meson64-6.18）、
-  #   patch/apply/meson64-6.18、dtb-check KVER=6.18、OPP 参考分支 linux-6.18.y
-  #   全部按 6.18 建。漂移后果：deploy 仍写 6.18 目录 → armbian 编 7.3 时不引用
-  #   本板 dts → kernel patches hash 与 armbian 官方 7.3.11 预构建产物一致 →
-  #   直接拉官方 kernel（无 halo dtb）→ Collect artifacts 报「未找到 halo dtb」。
-  #   下游若整体迁到 7.3，再同步改 KERNEL_SUBDIR / deploy KMM / dtb-check / OPP 分支。
+  # ⚠ 必须与 armbian 的 KERNELPATCHDIR 一致：archive/meson64-7.3（BRANCH=edge）
+  KERNEL_SUBDIR: archive/meson64-7.3
+  # ⚠⚠ 固定 armbian 基线 —— **edge-7.3 分支专属约束**：
+  #   armbian main（2026-12-24 b3fc4a8588 起）把 meson64 的 current 升到 7.3、
+  #   edge 升到 7.4，两条线的 KERNEL_MAJOR_MINOR 都与本仓库不对应。
+  #   58eeb79a4a 是 bump 之前的基线，其 case $BRANCH 仍为
+  #   current→6.18 / edge→7.3 → 只有 pin 在它上面，BRANCH=edge 才真的编 7.3。
+  #   漂移后果：deploy 写 6.18 目录 → armbian 编 7.3 时不引用本板 dts →
+  #   kernel patches hash 与官方预构建产物一致 → 直接拉官方 kernel（无 halo dtb）。
+  #   ⚠ main 分支不受影响（它 pin 同一条基线但 BRANCH=current，仍编 6.18）；
+  #     下游若让 main 也迁 7.3，需整体重审本 pin 与 dtb-check KVER。
   ARMBIA_BASE_SHA: 58eeb79a4a4b2a14d920306b35c11792d73de4b3
   # ================================================================
   # ⚠⚠ TARGET_KIND = 本次真正要构建的目标，**只在这里算一次**
@@ -488,7 +490,7 @@ jobs:
           # ⚠ 取**未打 patch** 的上游 dtsi
           #   armbian 构建时的内核源（构建日志里的 change-tracking）：
           #     https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
-          #     branch linux-6.18.y
+          #     branch linux-7.3.y
           #   这里用它的 GitHub 镜像 gregkh/linux 的同名分支，取到的内容一致。
           #   不能用 armbian 那棵树 —— 它已经被 patch 改过了。
           # ⚠ 走带 GITHUB_TOKEN 的 API，不用匿名 raw.githubusercontent.com：
@@ -497,7 +499,7 @@ jobs:
           mkdir -p "$REFDIR"
           API="repos/gregkh/linux/contents/arch/arm64/boot/dts/amlogic"
           for f in meson-g12b-a311d.dtsi meson-g12b-khadas-vim3.dtsi; do
-              gh api "$API/$f?ref=linux-6.18.y" \
+              gh api "$API/$f?ref=linux-7.3.y" \
                   -H "Accept: application/vnd.github.raw" > "$REFDIR/$f" || {
                   echo "::error::取不到上游参考 $f"
                   exit 1

@@ -37,7 +37,7 @@ on:
   workflow_dispatch:
 
 env:
-  KVER: '6.18'
+  KVER: '7.3'
 
 jobs:
   dtb:

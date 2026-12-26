@@ -141,10 +141,10 @@ git push origin v2026.10.21-mainline
 git clone --depth 1 https://github.com/armbian/build.git
 ./scripts/deploy-to-build.sh ../build      # 注入本仓库板级文件
 cd ../build
-./compile.sh kernel BOARD=halo-a311d BRANCH=current
+./compile.sh kernel BOARD=halo-a311d BRANCH=edge   # edge-7.3 分支；main 分支仍是 current
 ```
 
-产物：`output/debs/linux-{image,dtb,headers}-current-meson64_*.deb`
+产物：`output/debs/linux-{image,dtb,headers}-edge-meson64_*.deb`
 
 CI 里手动触发（workflow_dispatch）的 `target` 只有这五个 —— armbian **没有 `image` 这个
 target**（传错会 `Unknown argument image` + exit 43）：
@@ -199,8 +199,8 @@ docs/                             文档、厂商 DTS、VIM3 参考、电源树
    # config/sources/common.conf:126
    KERNELPATCHDIR="archive/${KERNEL_PATCH_ARCHIVE_BASE}-${KERNEL_MAJOR_MINOR}"
    ```
-   `meson64_common.inc` 的 `case $BRANCH`：`current→6.18` `edge→7.3` `oldlts→6.12`
-   → **BRANCH=current 必须注入 `userpatches/kernel/archive/meson64-6.18/dt/`**
+   `meson64_common.inc` 的 `case $BRANCH`（pin 基线 58eeb79）：`current→6.18` `edge→7.3` `oldlts→6.12`
+   → **BRANCH=edge 必须注入 `userpatches/kernel/archive/meson64-7.3/dt/`**
    → 写死的症状是「编译 success、deb 也产出，但包里没有本板 dtb」，极难查。
 
 ---
@@ -518,8 +518,7 @@ MDIO 按 `PHY_ID_YT8531 = 0x4f51e91b` 用 `PHY_ID_MATCH_EXACT` 匹配，无需 `
 实测 `dmesg` 打印 `YT8531 Gigabit Ethernet`，
 `/sys/bus/mdio_bus/devices/mdio_mux-0.0:01/phy_id = 0x4f51e91b`。
 
-armbian `config/kernel/linux-meson64-current.config:926` 是 `CONFIG_MOTORCOMM_PHY=m`
-（edge 配置 `:896` 同为 `=m`）。**模块形式够用**：phylib 在 MDIO 枚举到 PHY 时
+armbian `config/kernel/linux-meson64-edge.config` 是 `CONFIG_MOTORCOMM_PHY=m`。**模块形式够用**：phylib 在 MDIO 枚举到 PHY 时
 按 ID 自动 `request_module()` 加载 `motorcomm.ko`，不需要 `modules-load.d`。
 
 ### ⚠⚠ RGMII 延时：PHY 双向延时，MAC 不加（新底板 1.8V 域）
@@ -589,10 +588,11 @@ bit10/9 `txact/rxact_blk_en` 活动闪烁、bit6/5/4 `gt/ht/bt_on_en` 速率常�
 **这些位是"描述性"的** —— PHY 自己判断当前速率与收发活动，写一次即可，
 不需要内核再参与。
 
-⚠ **需要内核侧支持**：内核 6.18 的 `motorcomm.c` **没有** YT8531 的
-`led_hw_*` 回调（上游 commit `a8abe8e210c1` 2025-10-26 才加上，7.3+ 已自带）。
-本仓库用 `patch/apply/meson64-6.18/0001-net-phy-motorcomm-backport-YT8531-LED-support.patch`
-回补（upstream 3 行 + 一个按 DT 属性写 LED_CFG 的 `yt8531_led_config_init()`）。
+⚠ **需要内核侧支持**：`led_hw_*` 回调上游 commit `a8abe8e210c1`（2025-10-26）才加，
+6.18 没有、7.3 已自带。7.3 仍缺「按 DT 属性写 LEDx_CFG」的 `yt8531_led_config_init()`，
+本仓库用 `patch/apply/meson64-7.3/0001-net-phy-motorcomm-YT8531-LED-config-DT.patch`
+最小适配补上（只移植该函数，不重复已上游的回调）。6.18 线仍用
+`patch/apply/meson64-6.18/0001-net-phy-motorcomm-backport-YT8531-LED-support.patch` 全套回补。
 
 ⚠ **为什么不用 upstream 的 LED classdev + netdev trigger**：
 `of_phy_leds()` 在 `phy_probe()` 里跑，此时 `phydev->attached_dev` 还是 NULL，
@@ -682,7 +682,7 @@ dtb-check 根本没碰过它 → 2026-10-21 的 Release 产物实测 9/13 档，
 2. Cache armbian sources cache/sources
 3. Clone armbian/build   幂等（cache 恢复后目录非空也能处理）
 4. Inject board files    deploy-to-build.sh + 存在性校验
-5. Build kernel          ./compile.sh <target> BOARD=halo-a311d BRANCH=current
+5. Build kernel          ./compile.sh <target> BOARD=halo-a311d BRANCH=edge
 6. Collect artifacts     ⭐ 按 target 硬校验必需产物，缺了 exit 1
 7. Verify DTB OPP        ⭐ 拿真的编出来的 dtb 比对**未打 patch 的上游**；不符则 exit 1
 8. Upload artifacts      产物与 DTB
@@ -692,7 +692,7 @@ dtb-check 根本没碰过它 → 2026-10-21 的 Release 产物实测 9/13 档，
 **第 7 步为什么必须存在**：dtb-check 编译的是「板级 DTS + 未打 patch 的上游
 dtsi」，看不见 armbian 的 patch 污染（详见上文「第 9 道」）。
 只有拿**真的编出来的 dtb** 去比，才能发现产物 OPP 表被多加了档。
-期望值取自 `gregkh/linux` 的 `linux-6.18.y` 分支（与 armbian 构建时
+期望值取自 `gregkh/linux` 的 `linux-7.3.y` 分支（与 armbian 构建时
 KERNELSOURCE 指的 kernel.org stable/linux.git 同源）。
 
 > ⚠ **Release 的 tag 必须指向本次构建的 commit。**
