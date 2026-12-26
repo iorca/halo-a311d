@@ -2,11 +2,12 @@ diff --git a/drivers/net/phy/motorcomm.c b/drivers/net/phy/motorcomm.c
 index c5a2cda..fd0d2fd 100644
 --- a/drivers/net/phy/motorcomm.c
 +++ b/drivers/net/phy/motorcomm.c
-@@ -1827,6 +1827,75 @@ static int yt8521_led_hw_control_get(struct phy_device *phydev, u8 index,
+@@ -1827,6 +1827,76 @@ static int yt8521_led_hw_control_get(struct phy_device *phydev, u8 index,
  	return 0;
  }
  
 +
++/**
 + * yt8531_led_config_init() - apply the device tree LED configuration
 + * @phydev: pointer to the PHY device
 + *
