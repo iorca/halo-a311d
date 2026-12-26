@@ -277,7 +277,12 @@ jobs:
             export BUILD_MINIMAL=no
             export DESKTOP_ENVIRONMENT="$DESKTOP_DE"   # armbian 官方 CLI 方式
             export HAS_VIDEO_OUTPUT=yes                # 否则桌面被强制关掉
-            echo ">>> 桌面构建: DESKTOP_ENVIRONMENT=$DESKTOP_DE"
+            # 第二道 dialog「Choose desktop tier」由 DESKTOP_TIER 控制
+            # （config-desktop.sh:155-168，未设才弹）：
+            #   minimal ~500MB / mid ~1GB / full ~2.5GB。
+            # 本板无视频输出，桌面仅测试/远程场景 → minimal 足够，不吃磁盘。
+            export DESKTOP_TIER=minimal
+            echo ">>> 桌面构建: DESKTOP_ENVIRONMENT=$DESKTOP_DE tier=minimal"
           else
             export BUILD_DESKTOP=no
             export BUILD_MINIMAL=yes

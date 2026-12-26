@@ -159,9 +159,11 @@ target**（传错会 `Unknown argument image` + exit 43）：
 
 `workflow_dispatch` 还有一个 `desktop` 选项（仅 `build` / `rootfs` 出镜像时有意义）：
 留空 = 服务器版 minimal（默认）；选 `xfce` / `gnome` / `kde-plasma` / `mate` / `cinnamon`
-则出桌面镜像（`BUILD_DESKTOP=yes` + `DESKTOP_ENVIRONMENT=<所选>`，armbian 官方 CLI 预设
-方式，不走 dialog）。⚠ 桌面镜像体积远大于 minimal，artifact 上传可能超限 —— 需要下载时
-走 Release 发布（`tag` 填非空即发）。
+则出桌面镜像（`BUILD_DESKTOP=yes` + `BUILD_MINIMAL=no` + `DESKTOP_ENVIRONMENT=<所选>` +
+`HAS_VIDEO_OUTPUT=yes` + `DESKTOP_TIER=minimal` —— 五变量联动预设，armbian 官方 CLI
+方式，不走 dialog；少任何一个都会撞上交互 dialog 在 CI 里死掉）。
+⚠ 桌面镜像体积远大于 minimal（tier=minimal 约 500 MB 起），artifact 上传可能超限 ——
+需要下载时走 Release 发布（`tag` 填非空即发）。
 
 ---
 
