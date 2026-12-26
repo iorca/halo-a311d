@@ -79,6 +79,18 @@ on:
         description: 'Release 的 tag 名（仅 target=build 时有效；留空自动生成 build-<日期>-<sha8>）'
         required: false
         type: string
+      desktop:
+        description: '桌面环境（仅 target=build/rootfs 出镜像时有意义；留空 = 服务器版 minimal，与现状一致）。⚠ 本板无视频输出，桌面仅用于测试/远程场景'
+        required: false
+        default: ''
+        type: choice
+        options:
+          - ''          # 服务器版 minimal（默认）
+          - xfce        # 轻量，桌面首选
+          - gnome
+          - kde-plasma
+          - mate
+          - cinnamon
   schedule:
     # 每周一早上 6 点增量重建（cron: '0 6 * * 1'）
     - cron: '0 6 * * 1'
@@ -254,10 +266,25 @@ jobs:
           #       第385行 [[ -n $BUILD_MINIMAL ]] && return 0 —— 设了就不问)
           #
           # 选 minimal：不含 packages.additional，体积小，适合板子
-          export BUILD_DESKTOP=no
-          export BUILD_MINIMAL=yes
-          # 本板无视频输出，声明后连桌面选项都不会问
-          export HAS_VIDEO_OUTPUT=no
+          # 桌面环境由 dispatch 的 desktop 输入驱动（空 = 服务器版，与旧行为一致）：
+          #   interactive_config_ask_desktop_build()（lib/functions/configuration/
+          #   interactive.sh:359-380）里 HAS_VIDEO_OUTPUT=no 或 BUILD_MINIMAL=yes
+          #   都会强制 BUILD_DESKTOP=no → 桌面构建必须三变量联动预设，
+          #   只设 BUILD_DESKTOP=yes 会被它悄悄改回 no（静默失效的老坑）。
+          DESKTOP_DE="${{ inputs.desktop }}"
+          if [ -n "$DESKTOP_DE" ]; then
+            export BUILD_DESKTOP=yes
+            export BUILD_MINIMAL=no
+            export DESKTOP_ENVIRONMENT="$DESKTOP_DE"   # armbian 官方 CLI 方式
+            export HAS_VIDEO_OUTPUT=yes                # 否则桌面被强制关掉
+            echo ">>> 桌面构建: DESKTOP_ENVIRONMENT=$DESKTOP_DE"
+          else
+            export BUILD_DESKTOP=no
+            export BUILD_MINIMAL=yes
+            # 本板无视频输出，声明后连桌面选项都不会问
+            export HAS_VIDEO_OUTPUT=no
+            echo ">>> 服务器版 minimal 构建"
+          fi
           # ===============================================================
           # ⚠⚠ 镜像压缩 —— 1.68 GiB 裸 .img 传 artifact / Release 下载太慢
           #

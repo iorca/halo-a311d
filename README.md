@@ -157,6 +157,12 @@ target**（传错会 `Unknown argument image` + exit 43）：
 | `rootfs` | 只编 rootfs（需 `release`）|
 | `firmware` | 只编固件包 |
 
+`workflow_dispatch` 还有一个 `desktop` 选项（仅 `build` / `rootfs` 出镜像时有意义）：
+留空 = 服务器版 minimal（默认）；选 `xfce` / `gnome` / `kde-plasma` / `mate` / `cinnamon`
+则出桌面镜像（`BUILD_DESKTOP=yes` + `DESKTOP_ENVIRONMENT=<所选>`，armbian 官方 CLI 预设
+方式，不走 dialog）。⚠ 桌面镜像体积远大于 minimal，artifact 上传可能超限 —— 需要下载时
+走 Release 发布（`tag` 填非空即发）。
+
 ---
 
 ## 仓库结构
